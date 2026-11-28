@@ -1,16 +1,21 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-11-28
 
 ### Added
 
-- OpenAPI 基线测试用例 `tests/openapi_cases.yaml`。
-- README 增加 OpenAPI 自动测试说明。
+- 本地小说源：TXT / Markdown 扫描、搜索、目录、章节读取、阅读进度。
+- `/novel` 指令组：`search`、`info`、`read`、`continue`、`shelf`、`scan`。
+- LLM Tools：`novel_search`、`novel_read`。
+- SQLite 书架与阅读进度。
+- 插件配置 schema：小说输出模式、书库路径、后续媒体源占位配置。
+- 单元测试：本地源解析、SQLite、配置 schema。
+- 实施计划 `docs/IMPLEMENTATION.md`。
 
 ### Changed
 
-- 开发实例目标版本固定为 AstrBot 4.29.4 稳定版。
-- 等待录入 `LSAP_CozyEvents` 业务需求。
+- 版本从 0.1.0 升至 0.2.0。
+- 开发实例目标版本固定为 AstrBot 4.29.4。
 
 ## [0.1.0] - 2026-11-28
 

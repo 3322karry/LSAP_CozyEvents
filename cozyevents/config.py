@@ -1,0 +1,72 @@
+"""Typed accessors for the AstrBot plugin configuration."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from .paths import get_default_library_dir, get_plugin_data_dir, resolve_user_path
+
+
+class CozyConfig:
+    """Small wrapper around the plugin config dict.
+
+    AstrBot hands the plugin an ``AstrBotConfig`` (a dict subclass). Keeping
+    the accessors here avoids scattering string keys through the handlers.
+    """
+
+    def __init__(self, raw: Mapping[str, Any] | None) -> None:
+        self.raw: Mapping[str, Any] = raw or {}
+
+    def section(self, name: str) -> Mapping[str, Any]:
+        value = self.raw.get(name, {})
+        return value if isinstance(value, Mapping) else {}
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.raw.get("enabled", True))
+
+    @property
+    def db_path(self) -> Path:
+        return get_plugin_data_dir() / "cozyevents.db"
+
+    @property
+    def library_paths(self) -> list[Path]:
+        novel = self.section("novel")
+        values = novel.get("library_paths") or []
+        if not isinstance(values, list):
+            values = []
+        paths: list[Path] = []
+        for value in values:
+            if not isinstance(value, str) or not value.strip():
+                continue
+            paths.append(resolve_user_path(value.strip()))
+        if not paths:
+            paths.append(get_default_library_dir().resolve())
+        return paths
+
+    @property
+    def output_mode(self) -> str:
+        value = str(self.section("novel").get("output_mode", "excerpt"))
+        return value if value in {"excerpt", "full", "summary"} else "excerpt"
+
+    @property
+    def max_chapter_chars(self) -> int:
+        return self._int("novel", "max_chapter_chars", 3000, minimum=200)
+
+    @property
+    def excerpt_chars(self) -> int:
+        return self._int("novel", "excerpt_chars", 1200, minimum=100)
+
+    @property
+    def max_full_chunks(self) -> int:
+        return self._int("novel", "max_full_chunks", 3, minimum=1)
+
+    def _int(self, section: str, key: str, default: int, *, minimum: int) -> int:
+        value = self.section(section).get(key, default)
+        try:
+            parsed = int(value)
+        except (TypeError, ValueError):
+            return default
+        return max(parsed, minimum)

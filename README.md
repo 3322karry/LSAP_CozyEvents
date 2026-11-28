@@ -1,8 +1,8 @@
 # LSAP_CozyEvents
 
-LSAP 系列的活动与事件 AstrBot 插件。
+LSAP 系列的活动、阅读与娱乐 AstrBot 插件。
 
-> 状态：**骨架版本**（v0.1.0）。可加载、可自检，业务功能等待需求录入。
+> 状态：**v0.2.0**。本地小说阅读已可用；Pixiv、番茄、YouTube、Bilibili 与文字游戏按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 分阶段接入。
 
 ## 环境要求
 
@@ -31,22 +31,54 @@ pwsh -File .\scripts\start-dev-instance.ps1
 
 实例中的插件目录通过 junction 指向本仓库，修改代码后在 WebUI 重载插件即可。
 
-## 指令
+## 使用
 
-| 指令 | 别名 | 说明 |
-| --- | --- | --- |
-| `/cozyevents` | `/cozy` | 查看插件骨架状态 |
+### 本地书库
+
+默认书库目录：
+
+```text
+AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
+```
+
+把 `.txt` / `.md` / `.markdown` 文件放进去，发送 `/novel scan`。也可以在 WebUI 的插件配置里填写 `novel.library_paths`（绝对路径，或相对 AstrBot 根目录）。
+
+### 指令
+
+| 指令 | 说明 |
+| --- | --- |
+| `/novel search <关键词>` | 搜索本地书库 |
+| `/novel info <ID>` | 查看目录 |
+| `/novel read <ID> [章节] [模式]` | 阅读章节，章节从 1 开始 |
+| `/novel continue` | 继续上次阅读 |
+| `/novel shelf` | 查看书架 |
+| `/novel scan` | 重新扫描书库 |
+| `/cozyevents`（别名 `/cozy`） | 插件状态与书库信息 |
+
+模式：`excerpt`（节选，默认）、`full`（全文分段）、`summary`（开头摘要）。默认值可在 WebUI 配置 `novel.output_mode`。
+
+### LLM Tools
+
+- `novel_search(query, limit)`：搜索本地书库
+- `novel_read(novel_id, chapter)`：读取章节节选
 
 ## 目录
 
 ```text
 .
-├─ metadata.yaml        # AstrBot 插件元数据（必需）
-├─ main.py              # 插件入口（必需）
-├─ requirements.txt     # 第三方依赖（当前为空）
-├─ pyproject.toml       # ruff 配置
-├─ tests/               # 元数据与静态检查
-└─ .github/workflows/   # CI
+├─ main.py                    # AstrBot 入口：指令 + LLM Tools
+├─ metadata.yaml              # 插件元数据
+├─ _conf_schema.json          # WebUI 配置 schema
+├─ cozyevents/
+│  ├─ adapter.py              # MediaAdapter：源注册/选择/持久化
+│  ├─ config.py               # 配置访问器
+│  ├─ models.py               # 统一媒体模型
+│  ├─ storage.py              # SQLite 书架/进度
+│  └─ sources/
+│     ├─ base.py              # NovelSource 协议
+│     └─ local_novel.py       # 本地 TXT/Markdown 源
+├─ tests/                     # 单元测试 + OpenAPI 用例
+└─ docs/IMPLEMENTATION.md     # 已确认的实施计划
 ```
 
 ## 开发
@@ -65,13 +97,13 @@ pwsh -File ..\..\scripts\check.ps1 -Project LSAP_CozyEvents
 
 ## OpenAPI 自动测试
 
-主工作区提供 OpenAPI 基线测试脚本，会临时创建 API Key、验证插件列表/详情/重载/README/配置 schema，并通过 `/api/v1/chat` 回环测试 `/cozyevents` 与 `/cozy`：
+主工作区提供 OpenAPI 测试脚本，会临时创建 API Key，验证插件列表/详情/重载/README/配置 schema，并通过 `/api/v1/chat` 回环测试指令：
 
 ```powershell
 ..\..\dev\astrbot-src\.venv\Scripts\python.exe ..\..\scripts\openapi_plugin_test.py --project LSAP_CozyEvents
 ```
 
-测试用例在 [`tests/openapi_cases.yaml`](tests/openapi_cases.yaml)。业务功能用例待需求录入、功能实现后补充。
+测试用例在 [`tests/openapi_cases.yaml`](tests/openapi_cases.yaml)。
 
 ## 开发规范
 
@@ -80,6 +112,7 @@ pwsh -File ..\..\scripts\check.ps1 -Project LSAP_CozyEvents
 - 不使用已废弃的 `@register`；继承 `Star` 即自动注册。
 - 持久化数据写入 AstrBot `data/plugin_data/astrbot_plugin_lsap_cozyevents/`，不写入插件目录。
 - 网络请求使用 `aiohttp` / `httpx`，不使用 `requests`。
+- 保持 MIT；不引入 GPL/AGPL 依赖。
 
 ## 许可证
 

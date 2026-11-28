@@ -1,11 +1,16 @@
 """Validate the AstrBot plugin metadata contract."""
 
+import sys
 import unittest
 from pathlib import Path
 
 import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from cozyevents.constants import PLUGIN_VERSION  # noqa: E402
+
 REQUIRED_FIELDS = ("name", "desc", "version", "author")
 
 
@@ -36,6 +41,10 @@ class MetadataTest(unittest.TestCase):
         parts = version.split(".")
         self.assertGreaterEqual(len(parts), 2)
         self.assertTrue(all(part.isdigit() for part in parts[:2]))
+        self.assertEqual(version, PLUGIN_VERSION)
+
+    def test_astrbot_version_range(self) -> None:
+        self.assertEqual(self.metadata["astrbot_version"], ">=4.29.4,<5")
 
     def test_repo_matches_project(self) -> None:
         self.assertEqual(

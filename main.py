@@ -1,34 +1,286 @@
 """LSAP_CozyEvents — AstrBot 插件入口。
 
-当前只包含骨架与自检指令，业务功能等待需求录入。
+当前实现本地小说源的搜索、目录、章节阅读与进度；Pixiv、番茄、视频和游戏
+按 `docs/IMPLEMENTATION.md` 分阶段接入。
 """
 
-from astrbot.api import logger
+from __future__ import annotations
+
+from astrbot.api import AstrBotConfig, logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star
 
-PLUGIN_ID = "astrbot_plugin_lsap_cozyevents"
-PLUGIN_VERSION = "0.1.0"
+from .cozyevents.adapter import MediaAdapter
+from .cozyevents.config import CozyConfig
+from .cozyevents.constants import PLUGIN_ID, PLUGIN_VERSION
+from .cozyevents.errors import CozyError, InvalidInput
+from .cozyevents.formatting import (
+    build_chapter_messages,
+    format_detail,
+    format_search_results,
+)
+from .cozyevents.sources.local_novel import LocalNovelSource
+from .cozyevents.storage import Storage
+
+OUTPUT_MODES = {"excerpt", "full", "summary"}
+
+HELP_TEXT = f"""LSAP_CozyEvents v{PLUGIN_VERSION}
+
+小说：
+  /novel search <关键词>       搜索本地书库
+  /novel info <ID>             查看目录
+  /novel read <ID> [章节] [模式]  阅读章节（章节从 1 开始）
+  /novel continue              继续上次阅读
+  /novel shelf                 查看书架
+  /novel scan                  重新扫描本地书库
+
+模式：excerpt（节选，默认）/ full（全文分段）/ summary（开头摘要）
+状态：/cozyevents
+"""
 
 
 class CozyEventsPlugin(Star):
-    """LSAP 系列的活动与事件插件。"""
+    """LSAP 系列的活动、阅读与娱乐插件。"""
 
-    def __init__(self, context: Context) -> None:
+    def __init__(self, context: Context, config: AstrBotConfig | None = None) -> None:
         super().__init__(context)
+        self.config = CozyConfig(config)
+        self.storage = Storage(self.config.db_path)
+        self.local_source = LocalNovelSource(
+            self.config.library_paths,
+            max_chars=self.config.max_chapter_chars,
+        )
+        self.adapter = MediaAdapter(self.storage, [self.local_source])
+        self._ready = False
 
     async def initialize(self) -> None:
-        """插件实例化后记录初始化状态。"""
-        logger.info("%s v%s initialized.", PLUGIN_ID, PLUGIN_VERSION)
-
-    @filter.command("cozyevents", alias={"cozy"})
-    async def cozyevents(self, event: AstrMessageEvent):
-        """查看插件骨架状态。"""
-        yield event.plain_result(
-            f"LSAP_CozyEvents v{PLUGIN_VERSION} 骨架已加载。\n"
-            "业务功能尚未实现，等待需求录入。"
+        """打开数据库并扫描本地书库。"""
+        if not self.config.enabled:
+            logger.info("%s is disabled by config.", PLUGIN_ID)
+            return
+        for path in self.config.library_paths:
+            path.mkdir(parents=True, exist_ok=True)
+        await self.storage.initialize()
+        count = await self.adapter.refresh()
+        self._ready = True
+        logger.info(
+            "%s v%s initialized; local library indexed %s file(s).",
+            PLUGIN_ID,
+            PLUGIN_VERSION,
+            count,
         )
 
     async def terminate(self) -> None:
-        """插件卸载或停用时清理资源。"""
+        """关闭数据库连接。"""
+        await self.storage.close()
         logger.info("%s terminated.", PLUGIN_ID)
+
+    @filter.command("cozyevents", alias={"cozy"})
+    async def cozyevents(self, event: AstrMessageEvent):
+        """查看插件状态与本地书库。"""
+        if not self._ready:
+            yield event.plain_result("LSAP_CozyEvents 未启用或尚未初始化。")
+            return
+        shelf = await self.adapter.list_shelf(limit=5)
+        indexed = self.adapter.count_indexed()
+        known = await self.adapter.count_known()
+        paths = "\n".join(f"- {path}" for path in self.config.library_paths)
+        yield event.plain_result(
+            f"LSAP_CozyEvents v{PLUGIN_VERSION}\n"
+            f"本地书库文件：{indexed} 个\n"
+            f"书架已记录：{known} 本\n"
+            f"书架最近：{len(shelf)} 本\n"
+            f"书库目录：\n{paths}\n\n"
+            "发送 /novel 查看指令。"
+        )
+
+    @filter.command("novel", alias={"books"})
+    async def novel(self, event: AstrMessageEvent):
+        """本地小说搜索与阅读。"""
+        if not self._ready:
+            yield event.plain_result("LSAP_CozyEvents 未启用或尚未初始化。")
+            return
+        args = self._command_args(event, "novel")
+        if not args or args[0].lower() in {"help", "?", "帮助"}:
+            yield event.plain_result(HELP_TEXT)
+            return
+        action = args[0].lower()
+        try:
+            if action == "search":
+                yield event.plain_result(await self._novel_search(args[1:]))
+            elif action == "scan":
+                count = await self.adapter.refresh()
+                yield event.plain_result(f"本地书库已重新扫描：{count} 个文件。")
+            elif action == "info":
+                yield event.plain_result(await self._novel_info(args[1:]))
+            elif action == "read":
+                async for message in self._novel_read(event, args[1:]):
+                    yield event.plain_result(message)
+            elif action == "continue":
+                async for message in self._novel_continue(event):
+                    yield event.plain_result(message)
+            elif action == "shelf":
+                yield event.plain_result(await self._novel_shelf())
+            else:
+                yield event.plain_result(f"未知子指令：{action}\n\n{HELP_TEXT}")
+        except CozyError as exc:
+            yield event.plain_result(f"❌ {exc}")
+        except Exception:  # noqa: BLE001 - keep the chat alive on source failures
+            logger.exception("novel command failed")
+            yield event.plain_result("❌ 处理失败，请查看 AstrBot 日志。")
+
+    @filter.llm_tool(name="novel_search")
+    async def novel_search_tool(
+        self, event: AstrMessageEvent, query: str, limit: int = 5
+    ):
+        """搜索本地小说库。
+
+        Args:
+            query(string): 搜索关键词，例如书名或作者。
+            limit(number): 返回条数，1-10，默认 5。
+        """
+        if not self._ready:
+            yield event.plain_result("本地书库尚未初始化。")
+            return
+        try:
+            results = await self.adapter.search_novels(
+                query, max(1, min(int(limit), 10))
+            )
+            yield event.plain_result(format_search_results(results))
+        except CozyError as exc:
+            yield event.plain_result(f"❌ {exc}")
+
+    @filter.llm_tool(name="novel_read")
+    async def novel_read_tool(
+        self, event: AstrMessageEvent, novel_id: str, chapter: int = 1
+    ):
+        """读取本地小说的一个章节。
+
+        Args:
+            novel_id(string): 小说 ID，来自 novel_search 的结果。
+            chapter(number): 章节序号，从 1 开始。
+        """
+        if not self._ready:
+            yield event.plain_result("本地书库尚未初始化。")
+            return
+        try:
+            detail = await self.adapter.get_novel(novel_id)
+            index = max(1, int(chapter)) - 1
+            if index >= detail.chapter_count:
+                raise InvalidInput(
+                    f"章节不存在：{chapter}，本书共 {detail.chapter_count} 章"
+                )
+            content = await self.adapter.get_chapter(novel_id, index)
+            messages = build_chapter_messages(
+                detail,
+                content,
+                mode="excerpt",
+                excerpt_chars=self.config.excerpt_chars,
+                chunk_chars=self.config.max_chapter_chars,
+                max_chunks=1,
+            )
+            await self.adapter.save_progress(self._user_id(event), novel_id, index)
+            yield event.plain_result(messages[0])
+        except (CozyError, ValueError) as exc:
+            yield event.plain_result(f"❌ {exc}")
+
+    async def _novel_search(self, args: list[str]) -> str:
+        query = " ".join(args).strip()
+        if not query:
+            raise InvalidInput("用法：/novel search <关键词>")
+        results = await self.adapter.search_novels(query, limit=10)
+        return format_search_results(results)
+
+    async def _novel_info(self, args: list[str]) -> str:
+        if not args:
+            raise InvalidInput("用法：/novel info <ID>")
+        detail = await self.adapter.get_novel(args[0])
+        return format_detail(detail)
+
+    async def _novel_shelf(self) -> str:
+        shelf = await self.adapter.list_shelf(limit=30)
+        if not shelf:
+            return "书架为空。把 TXT/Markdown 放进书库后发送 /novel scan。"
+        lines = ["书架："]
+        for index, item in enumerate(shelf, start=1):
+            author = f" — {item.author}" if item.author else ""
+            lines.append(f"{index}. {item.title}{author}\n   ID: {item.id}")
+        return "\n".join(lines)
+
+    async def _novel_read(self, event: AstrMessageEvent, args: list[str]):
+        if not args:
+            raise InvalidInput("用法：/novel read <ID> [章节] [模式]")
+        novel_id = args[0]
+        detail = await self.adapter.get_novel(novel_id)
+        if detail.chapter_count <= 0:
+            raise InvalidInput("这本书没有可读章节。")
+
+        chapter_arg = args[1] if len(args) > 1 else None
+        mode = self.config.output_mode
+        if chapter_arg and chapter_arg.lower() in OUTPUT_MODES:
+            mode = chapter_arg.lower()
+            chapter_arg = None
+        elif len(args) > 2 and args[2].lower() in OUTPUT_MODES:
+            mode = args[2].lower()
+
+        if chapter_arg:
+            try:
+                index = int(chapter_arg) - 1
+            except ValueError as exc:
+                raise InvalidInput("章节序号必须是数字，从 1 开始。") from exc
+        else:
+            progress = await self.adapter.get_progress(self._user_id(event), novel_id)
+            index = progress if progress is not None else 0
+        if index < 0 or index >= detail.chapter_count:
+            raise InvalidInput(f"章节不存在：本书共 {detail.chapter_count} 章。")
+
+        content = await self.adapter.get_chapter(novel_id, index)
+        messages = build_chapter_messages(
+            detail,
+            content,
+            mode=mode,
+            excerpt_chars=self.config.excerpt_chars,
+            chunk_chars=self.config.max_chapter_chars,
+            max_chunks=self.config.max_full_chunks,
+        )
+        await self.adapter.save_progress(self._user_id(event), novel_id, index)
+        for message in messages:
+            yield message
+
+    async def _novel_continue(self, event: AstrMessageEvent):
+        progress = await self.adapter.get_last_progress(self._user_id(event))
+        if progress is None:
+            raise InvalidInput("没有阅读记录。先用 /novel read <ID> 开始阅读。")
+        novel_id, last_index = progress
+        detail = await self.adapter.get_novel(novel_id)
+        next_index = last_index + 1
+        if next_index >= detail.chapter_count:
+            next_index = last_index
+        content = await self.adapter.get_chapter(novel_id, next_index)
+        messages = build_chapter_messages(
+            detail,
+            content,
+            mode=self.config.output_mode,
+            excerpt_chars=self.config.excerpt_chars,
+            chunk_chars=self.config.max_chapter_chars,
+            max_chunks=self.config.max_full_chunks,
+        )
+        await self.adapter.save_progress(self._user_id(event), novel_id, next_index)
+        for message in messages:
+            yield message
+
+    @staticmethod
+    def _user_id(event: AstrMessageEvent) -> str:
+        try:
+            return str(event.get_sender_id())
+        except Exception:  # noqa: BLE001 - fall back for unusual event sources
+            return "unknown"
+
+    @staticmethod
+    def _command_args(event: AstrMessageEvent, command: str) -> list[str]:
+        parts = (event.message_str or "").strip().split()
+        if parts:
+            parts[0] = parts[0].lstrip("/").split("@", 1)[0]
+        if parts and parts[0].lower() in {command, "books"}:
+            parts = parts[1:]
+        return parts

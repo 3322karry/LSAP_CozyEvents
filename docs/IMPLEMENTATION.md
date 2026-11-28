@@ -1,0 +1,87 @@
+# LSAP_CozyEvents 实施计划
+
+状态：已确认方向，按阶段实施。当前代码版本见 `metadata.yaml`。
+
+## 已确认决策（2026-11-28）
+
+| 项目 | 决策 |
+| --- | --- |
+| 总体 | 按推荐架构与 MVP 顺序；P0→P1→P3→P6，番茄/B站二期 |
+| Pixiv | `pixivpy3` + 专用 bot 账号 + 允许写入（收藏/关注能力按配置开启） |
+| 番茄 | 先 spike 逆向接口，MVP 用本地导入；接受 ToS/失效风险 |
+| YouTube | Data API v3 + 字幕；需要申请 API Key |
+| Bilibili | 自研 WBI + SESSDATA，保持 MIT；不使用 GPL 库 |
+| 视频深度 | 首版包含关键帧多模态 |
+| 游戏 | clean-room 重写 3 款经典：Wumpus、Hammurabi、迷你 Adventure |
+| 自主性 | 被动、推荐、定时主动全部可配置 |
+| 源形态 | 每种媒体一个媒体源，全部在插件内 |
+| 凭据 | 只放 AstrBot 插件配置（WebUI/配置文件） |
+| 小说输出 | 按用户/源可配置（摘要/节选/全文） |
+| 测试 | 自动测试每次跑真实公开内容；CI 保留 mock 门禁 |
+
+## 架构
+
+```text
+命令 / LLM Tools
+      │
+CozyEventsPlugin
+      │
+MediaAdapter（注册、选择、缓存、限速、错误归一）
+      │
+NovelSource / VideoSource
+  ├─ local（TXT/MD/EPUB）
+  ├─ pixiv（App API + refresh token）
+  ├─ fanqie（spike 后决定）
+  ├─ youtube（Data API + transcript）
+  └─ bilibili（WBI + SESSDATA）
+```
+
+约束：
+
+- 插件只依赖适配层，不直接散落平台逻辑。
+- 平台错误统一为 `AuthRequired` / `RateLimited` / `NotFound` / `Unsupported` / `SourceUnavailable`。
+- 同步库调用放入 `asyncio.to_thread`，不阻塞 AstrBot 事件循环。
+- 不整本缓存、不批量下载、不二次分发；缓存只存索引、进度、字幕/摘要等必要数据。
+- 凭据只进 AstrBot 插件配置；日志脱敏；仓库与测试 fixture 不含真实凭据。
+
+## P0（当前阶段）
+
+范围：
+
+- 插件内包结构、模型、适配器、SQLite、配置 schema
+- 本地小说源：TXT/Markdown（EPUB 随后补）
+- 指令：`/novel search|info|read|continue|shelf|scan`
+- LLM Tools：`novel_search`、`novel_read`
+- `/cozyevents` 状态与帮助
+- 单元测试 + OpenAPI 基线用例
+- 开发实例端到端验证
+
+不做：Pixiv/番茄/YouTube/Bilibili/关键帧/游戏实现（后续阶段）。
+
+验收：
+
+- 本地示例书可搜索、看详情、读章节、续读
+- 插件重载不报错，OpenAPI 用例通过
+- `ruff format/check`、单元测试通过
+- 真实聊天 `/novel` 回环通过
+
+## 后续阶段
+
+- **P1 Pixiv**：refresh token 登录、搜索、详情、章节、书签/推荐兴趣；写入能力默认关闭，配置开启并限速。
+- **P2 番茄**：1–2 天 spike 报告；MVP 保持本地导入，逆向源可选且默认关闭。
+- **P3 YouTube**：Data API Key、搜索、字幕、摘要；配额缓存。
+- **P4 Bilibili**：WBI 签名、搜索/详情/字幕；SESSDATA 可选。
+- **P5 视频关键帧**：ffmpeg 抽帧 + 多模态摘要；可选依赖。
+- **P6 游戏**：3 款 clean-room 文字游戏 + 存档。
+- **P7 发布**：限速、错误处理、文档、CI、0.2.x。
+
+## 测试策略
+
+- 单元测试：mock HTTP、临时书库、临时 SQLite；不提交版权内容。
+- OpenAPI/真实内容测试：每次运行使用真实公开内容，允许网络失败重试；报告记录源、耗时、失败原因。
+- CI：ruff + unittest + mock 门禁；真实平台测试不阻塞 CI，避免账号/风控影响开发。
+- 测试账号与 Cookie 只从本机配置读取，不写入报告。
+
+## 许可证
+
+保持 MIT。禁止引入 GPL/AGPL 代码或库；Bilibili 使用自研 WBI。第三方库与游戏素材在 `THIRD_PARTY_NOTICES.md` 中登记。

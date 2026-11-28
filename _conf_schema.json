@@ -1,0 +1,185 @@
+{
+  "enabled": {
+    "type": "bool",
+    "description": "启用 LSAP_CozyEvents",
+    "default": true
+  },
+  "novel": {
+    "type": "object",
+    "description": "小说阅读",
+    "items": {
+      "library_paths": {
+        "type": "list",
+        "description": "本地书库目录（绝对路径，或相对 AstrBot 根目录）；留空使用插件数据目录下的 library",
+        "default": []
+      },
+      "output_mode": {
+        "type": "string",
+        "description": "默认输出模式",
+        "default": "excerpt",
+        "options": ["excerpt", "full", "summary"],
+        "labels": ["摘要 + 节选", "全文分段", "仅开头摘要"]
+      },
+      "max_chapter_chars": {
+        "type": "int",
+        "description": "单条消息最大字符数",
+        "default": 3000,
+        "slider": {"min": 500, "max": 8000, "step": 100}
+      },
+      "excerpt_chars": {
+        "type": "int",
+        "description": "节选模式展示的字符数",
+        "default": 1200,
+        "slider": {"min": 200, "max": 4000, "step": 100}
+      },
+      "max_full_chunks": {
+        "type": "int",
+        "description": "全文模式最多分几条消息",
+        "default": 3,
+        "slider": {"min": 1, "max": 10, "step": 1}
+      }
+    }
+  },
+  "pixiv": {
+    "type": "object",
+    "description": "Pixiv 小说源（P1）",
+    "items": {
+      "enable": {
+        "type": "bool",
+        "description": "启用 Pixiv",
+        "default": false
+      },
+      "refresh_token": {
+        "type": "string",
+        "description": "Pixiv refresh token；只放本机配置，不要提交到仓库",
+        "default": "",
+        "secret": true
+      },
+      "user_id": {
+        "type": "string",
+        "description": "Pixiv 账号 user_id；留空时由 token 自动解析",
+        "default": ""
+      },
+      "interest_write": {
+        "type": "bool",
+        "description": "允许 bot 修改账号状态（关注/收藏等）；建议先用专用账号验证",
+        "default": false
+      },
+      "request_interval": {
+        "type": "float",
+        "description": "两次 Pixiv 请求的最小间隔（秒）",
+        "default": 1.0
+      }
+    }
+  },
+  "fanqie": {
+    "type": "object",
+    "description": "番茄小说源（P2）",
+    "items": {
+      "mode": {
+        "type": "string",
+        "description": "番茄源模式",
+        "default": "local_only",
+        "options": ["local_only", "reverse_api"],
+        "labels": ["仅本地导入", "逆向接口（实验）"]
+      },
+      "cookie": {
+        "type": "string",
+        "description": "番茄 Cookie（仅 reverse_api 实验模式使用）",
+        "default": "",
+        "secret": true
+      }
+    }
+  },
+  "youtube": {
+    "type": "object",
+    "description": "YouTube 视频源（P3）",
+    "items": {
+      "enable": {
+        "type": "bool",
+        "description": "启用 YouTube",
+        "default": false
+      },
+      "api_key": {
+        "type": "string",
+        "description": "YouTube Data API v3 Key",
+        "default": "",
+        "secret": true
+      },
+      "languages": {
+        "type": "list",
+        "description": "字幕语言优先级",
+        "default": ["zh-Hans", "zh", "en"]
+      },
+      "allow_ytdlp": {
+        "type": "bool",
+        "description": "允许 yt-dlp 作为可选下载/兜底；默认关闭",
+        "default": false
+      }
+    }
+  },
+  "bilibili": {
+    "type": "object",
+    "description": "Bilibili 视频源（P4）",
+    "items": {
+      "enable": {
+        "type": "bool",
+        "description": "启用 Bilibili",
+        "default": false
+      },
+      "sessdata": {
+        "type": "string",
+        "description": "Bilibili SESSDATA Cookie；不登录可留空",
+        "default": "",
+        "secret": true
+      },
+      "allow_download": {
+        "type": "bool",
+        "description": "允许下载视频/音频；默认关闭",
+        "default": false
+      }
+    }
+  },
+  "games": {
+    "type": "object",
+    "description": "文字游戏（P6）",
+    "items": {
+      "enabled": {
+        "type": "list",
+        "description": "启用的游戏",
+        "default": ["wumpus", "hammurabi", "adventure"]
+      },
+      "max_sessions": {
+        "type": "int",
+        "description": "单用户同时进行的游戏会话上限",
+        "default": 3,
+        "slider": {"min": 1, "max": 10, "step": 1}
+      }
+    }
+  },
+  "autonomy": {
+    "type": "object",
+    "description": "主动行为（可配置）",
+    "items": {
+      "mode": {
+        "type": "string",
+        "description": "自主模式",
+        "default": "passive",
+        "options": ["passive", "recommend", "scheduled"],
+        "labels": ["被动响应", "主动推荐", "定时阅读/观看"]
+      },
+      "daily_limit": {
+        "type": "int",
+        "description": "每日主动行为上限",
+        "default": 3,
+        "slider": {"min": 0, "max": 20, "step": 1}
+      },
+      "interval_minutes": {
+        "type": "int",
+        "description": "定时任务间隔（分钟）",
+        "default": 120,
+        "slider": {"min": 15, "max": 1440, "step": 15}
+      }
+    }
+  }
+}

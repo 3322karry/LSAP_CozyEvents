@@ -1,12 +1,22 @@
-# OpenAPI 基线用例。业务功能用例在需求录入、功能实现后补充。
+# OpenAPI 基线用例。业务功能用例在需求实现后继续补充。
 commands:
   - message: "/cozyevents"
     expect_contains:
       - "LSAP_CozyEvents"
-      - "0.1.0"
+      - "0.2.0"
+      - "本地书库"
   - message: "/cozy"
     expect_contains:
       - "LSAP_CozyEvents"
+  - message: "/novel"
+    expect_contains:
+      - "本地书库"
+  - message: "/books"
+    expect_contains:
+      - "本地书库"
+  - message: "/novel search 星尘"
+    expect_contains:
+      - "星尘邮差"
 
 llm:
   message: "只回复：pong"
