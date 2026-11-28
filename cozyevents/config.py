@@ -63,6 +63,30 @@ class CozyConfig:
     def max_full_chunks(self) -> int:
         return self._int("novel", "max_full_chunks", 3, minimum=1)
 
+    @property
+    def pixiv_enabled(self) -> bool:
+        return bool(self.section("pixiv").get("enable", False))
+
+    @property
+    def pixiv_refresh_token(self) -> str:
+        return str(self.section("pixiv").get("refresh_token", "") or "")
+
+    @property
+    def pixiv_user_id(self) -> str:
+        return str(self.section("pixiv").get("user_id", "") or "")
+
+    @property
+    def pixiv_request_interval(self) -> float:
+        value = self.section("pixiv").get("request_interval", 1.0)
+        try:
+            return max(0.0, float(value))
+        except (TypeError, ValueError):
+            return 1.0
+
+    @property
+    def pixiv_interest_write(self) -> bool:
+        return bool(self.section("pixiv").get("interest_write", False))
+
     def _int(self, section: str, key: str, default: int, *, minimum: int) -> int:
         value = self.section(section).get(key, default)
         try:

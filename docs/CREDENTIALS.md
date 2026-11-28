@@ -1,0 +1,69 @@
+# 凭据配置
+
+插件凭据只保存在 AstrBot 插件配置中（WebUI → 插件 → LSAP_CozyEvents → 配置），
+对应文件：
+
+```text
+AstrBot/data/config/astrbot_plugin_lsap_cozyevents_config.json
+```
+
+`secret: true` 只负责 WebUI 遮罩，**不会加密文件内容**。请使用专用账号，不要把配置截图、
+日志或凭据提交到 GitHub。
+
+## Pixiv
+
+Pixiv 没有面向第三方阅读的公开官方内容 API；本插件通过 `pixivpy3` 使用非官方 App API。
+
+1. 准备一个专用 Pixiv 账号，不要使用主账号。
+2. 使用 Pixiv OAuth PKCE 流程获取 `refresh_token`。可参考：
+   <https://gist.github.com/ZipFile/c9ebedb224406f4f11845ab700124362>
+   （`python pixiv_auth.py login`，登录后从回调 URL 复制 `code`，换取 `refresh_token`）。
+3. 在 WebUI 插件配置中设置：
+   - `pixiv.enable: true`
+   - `pixiv.refresh_token: <refresh_token>`
+   - `pixiv.user_id`: 可留空，登录后自动解析
+   - `pixiv.request_interval`: 建议 `1.0` 秒以上
+   - `pixiv.interest_write`: 当前只读；写入能力待接口验证后再启用
+4. 重载插件，查看日志中的 `Pixiv source authenticated`。
+
+当前已实现：搜索、详情、正文、收藏小说读取。小说收藏/关注的写入接口 `pixivpy3`
+没有提供，因此 `interest_write` 只是预留开关，尚未执行任何写操作。
+
+## YouTube
+
+1. 打开 Google Cloud Console，创建或选择项目。
+2. 启用 **YouTube Data API v3**。
+3. 创建 API Key（Credentials → Create credentials → API key）。
+4. 建议把 Key 限制为 YouTube Data API v3，并设置配额/预算提醒。
+5. 在插件配置中设置：
+   - `youtube.enable: true`
+   - `youtube.api_key: <API Key>`
+   - `youtube.languages: ["zh-Hans", "zh", "en"]`
+   - `youtube.allow_ytdlp: false`（默认关闭下载兜底）
+
+搜索配额有限（官方约 100 次 search/天）；字幕由 `youtube-transcript-api` 读取，
+不需要额外 Key。
+
+## Bilibili
+
+1. 使用专用 B 站账号登录浏览器。
+2. 打开开发者工具 → Application/存储 → Cookies → `https://www.bilibili.com`。
+3. 复制 `SESSDATA` 的值。
+4. 在插件配置中设置：
+   - `bilibili.enable: true`
+   - `bilibili.sessdata: <SESSDATA>`
+   - `bilibili.allow_download: false`（默认关闭）
+
+Cookie 会过期；失效后重新复制。公开内容可不填 Cookie，但字幕/部分接口会受限。
+
+## 番茄小说
+
+MVP 只使用本地导入（TXT/Markdown），不需要凭据。逆向接口处于研究阶段，
+如启用实验模式再单独配置 Cookie，并自行评估 ToS/账号风险。
+
+## 安全建议
+
+- 全部使用专用账号，避免主账号被风控。
+- 不在 issue、截图、日志、聊天记录中暴露完整 token。
+- 定期轮换 refresh token / API Key / SESSDATA。
+- 如凭据泄露，立即在对应平台撤销并重新生成。

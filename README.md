@@ -2,7 +2,7 @@
 
 LSAP 系列的活动、阅读与娱乐 AstrBot 插件。
 
-> 状态：**v0.2.0**。本地小说阅读已可用；Pixiv、番茄、YouTube、Bilibili 与文字游戏按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 分阶段接入。
+> 状态：**v0.2.0**。本地小说阅读已可用；Pixiv 只读源已接入（待 refresh token 实测）；番茄、YouTube、Bilibili 与文字游戏按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 分阶段接入。
 
 ## 环境要求
 
@@ -57,9 +57,16 @@ AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
 
 模式：`excerpt`（节选，默认）、`full`（全文分段）、`summary`（开头摘要）。默认值可在 WebUI 配置 `novel.output_mode`。
 
+### Pixiv（实验）
+
+在 WebUI 插件配置中开启 `pixiv.enable` 并填写专用账号的 `refresh_token`，重载插件后即可
+把 Pixiv 搜索/正文并入 `/novel`。当前为只读：搜索、详情、正文、收藏读取；小说收藏/关注
+写入尚未实现（`pixivpy3` 未提供对应接口）。获取 token 与安全说明见
+[`docs/CREDENTIALS.md`](docs/CREDENTIALS.md)。
+
 ### LLM Tools
 
-- `novel_search(query, limit)`：搜索本地书库
+- `novel_search(query, limit)`：搜索本地书库与已启用的 Pixiv 源
 - `novel_read(novel_id, chapter)`：读取章节节选
 
 ## 目录
@@ -76,9 +83,11 @@ AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
 │  ├─ storage.py              # SQLite 书架/进度
 │  └─ sources/
 │     ├─ base.py              # NovelSource 协议
-│     └─ local_novel.py       # 本地 TXT/Markdown 源
+│     ├─ local_novel.py       # 本地 TXT/Markdown 源
+│     └─ pixiv_novel.py       # Pixiv 只读源（pixivpy3）
 ├─ tests/                     # 单元测试 + OpenAPI 用例
-└─ docs/IMPLEMENTATION.md     # 已确认的实施计划
+├─ docs/IMPLEMENTATION.md     # 已确认的实施计划
+└─ docs/CREDENTIALS.md        # Pixiv / YouTube / Bilibili 凭据说明
 ```
 
 ## 开发

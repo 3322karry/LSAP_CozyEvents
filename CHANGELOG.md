@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Pixiv 只读小说源（`pixivpy3` + refresh token）：搜索、详情、正文、收藏读取。
+- Pixiv 单元测试（fake App API client）。
+- 凭据配置文档 `docs/CREDENTIALS.md`。
+
+### Known limitations
+
+- Pixiv 小说收藏/关注写入尚未实现；`pixivpy3` 未提供对应接口，配置开关仅预留。
+- Pixiv 真实账号测试待 refresh token 提供后执行。
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

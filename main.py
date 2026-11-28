@@ -20,6 +20,7 @@ from .cozyevents.formatting import (
     format_search_results,
 )
 from .cozyevents.sources.local_novel import LocalNovelSource
+from .cozyevents.sources.pixiv_novel import PixivNovelSource
 from .cozyevents.storage import Storage
 
 OUTPUT_MODES = {"excerpt", "full", "summary"}
@@ -50,7 +51,16 @@ class CozyEventsPlugin(Star):
             self.config.library_paths,
             max_chars=self.config.max_chapter_chars,
         )
-        self.adapter = MediaAdapter(self.storage, [self.local_source])
+        sources = [self.local_source]
+        self.pixiv_source: PixivNovelSource | None = None
+        if self.config.pixiv_enabled:
+            self.pixiv_source = PixivNovelSource(
+                self.config.pixiv_refresh_token,
+                user_id=self.config.pixiv_user_id,
+                request_interval=self.config.pixiv_request_interval,
+            )
+            sources.append(self.pixiv_source)
+        self.adapter = MediaAdapter(self.storage, sources)
         self._ready = False
 
     async def initialize(self) -> None:
@@ -85,8 +95,12 @@ class CozyEventsPlugin(Star):
         indexed = self.adapter.count_indexed()
         known = await self.adapter.count_known()
         paths = "\n".join(f"- {path}" for path in self.config.library_paths)
+        source_names = "、".join(
+            source.display_name for source in self.adapter.sources.values()
+        )
         yield event.plain_result(
             f"LSAP_CozyEvents v{PLUGIN_VERSION}\n"
+            f"媒体源：{source_names}\n"
             f"本地书库文件：{indexed} 个\n"
             f"书架已记录：{known} 本\n"
             f"书架最近：{len(shelf)} 本\n"

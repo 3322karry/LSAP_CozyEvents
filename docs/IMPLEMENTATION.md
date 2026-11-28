@@ -67,7 +67,7 @@ NovelSource / VideoSource
 
 ## 后续阶段
 
-- **P1 Pixiv**：refresh token 登录、搜索、详情、章节、书签/推荐兴趣；写入能力默认关闭，配置开启并限速。
+- **P1 Pixiv**：只读代码已完成（refresh token 登录、搜索、详情、正文、收藏读取、fake client 测试）；待真实 token 实测。`pixivpy3` 未提供小说收藏/关注写入接口，`interest_write` 仅预留，暂不执行写操作。
 - **P2 番茄**：1–2 天 spike 报告；MVP 保持本地导入，逆向源可选且默认关闭。
 - **P3 YouTube**：Data API Key、搜索、字幕、摘要；配额缓存。
 - **P4 Bilibili**：WBI 签名、搜索/详情/字幕；SESSDATA 可选。
