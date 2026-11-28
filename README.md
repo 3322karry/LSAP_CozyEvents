@@ -2,7 +2,7 @@
 
 LSAP 系列的活动、阅读与娱乐 AstrBot 插件。
 
-> 状态：**v0.4.0**。本地小说、Pixiv 只读源/兴趣画像、R18 可选过滤、YouTube 搜索/字幕、三款文字游戏已实测；番茄、Bilibili 与视频关键帧按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 继续。
+> 状态：**v0.5.0**。本地小说、Pixiv 只读源/兴趣画像、R18 可选过滤、YouTube 搜索/字幕、Bilibili 搜索/详情、三款文字游戏已实测；字幕/关键帧与番茄按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 继续。
 
 ## 环境要求
 
@@ -96,6 +96,12 @@ R18 / R18G 为**可选配置**，默认关闭：
 门槛，暂不作为主路径。开启 `youtube.enable`（默认已启用 `youtube.allow_ytdlp`）即可。
 字幕接口失败时会自动回退到 yt-dlp 下载 `json3` 字幕。YouTube 请求同样受 AstrBot 的
 `http_proxy` 配置影响。
+
+### Bilibili
+
+Bilibili 使用自研 WBI 签名（无 GPL 依赖）调用 Web API，支持搜索/详情；字幕需要
+`SESSDATA`/`bili_jct` 且视频本身有字幕。当前开发实例的 Cookie 已过期，公开搜索/详情
+仍可用；更新 Cookie 后才能尝试字幕。配置项：`bilibili.enable`、`sessdata`、`bili_jct`。
 
 ### LLM Tools
 

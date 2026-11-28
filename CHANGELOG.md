@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.0] - 2026-11-29
+
+### Added
+
+- Bilibili 视频源：自研 WBI 签名、搜索、详情；可选 SESSDATA/bili_jct 字幕。
+- `/video` 自动合并 YouTube + Bilibili 结果，按 `bilibili:BV...` 路由。
+- Bilibili 单元测试（WBI 签名、搜索、详情、时长解析）。
+
+### Changed
+
+- 版本从 0.4.0 升至 0.5.0。
+- 开发实例启用 Bilibili；当前 Cookie 已过期，公开搜索/详情仍可用。
+
+### Known limitations
+
+- Bilibili 字幕依赖有效登录 Cookie 和视频自身字幕；当前实例 Cookie 过期。
+- 视频关键帧、番茄尚未实现。
+
 ## [0.4.0] - 2026-11-29
 
 ### Added

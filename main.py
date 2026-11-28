@@ -25,6 +25,7 @@ from .cozyevents.formatting import (
     format_video_results,
 )
 from .cozyevents.games import GAMES
+from .cozyevents.sources.bilibili_video import BilibiliVideoSource
 from .cozyevents.sources.local_novel import LocalNovelSource
 from .cozyevents.sources.pixiv_novel import PixivNovelSource
 from .cozyevents.sources.youtube_video import YouTubeVideoSource
@@ -92,6 +93,14 @@ class CozyEventsPlugin(Star):
                 request_interval=self.config.youtube_request_interval,
             )
             video_sources.append(self.youtube_source)
+        self.bilibili_source: BilibiliVideoSource | None = None
+        if self.config.bilibili_enabled:
+            self.bilibili_source = BilibiliVideoSource(
+                sessdata=self.config.bilibili_sessdata,
+                bili_jct=self.config.bilibili_jct,
+                request_interval=self.config.bilibili_request_interval,
+            )
+            video_sources.append(self.bilibili_source)
         self.adapter = MediaAdapter(self.storage, novel_sources, video_sources)
         self.games = {
             name: GAMES[name] for name in self.config.games_enabled if name in GAMES

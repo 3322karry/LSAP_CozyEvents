@@ -3,3 +3,4 @@ charset-normalizer>=3.3
 pixivpy3>=3.7.5
 yt-dlp>=2026.11.23
 youtube-transcript-api>=1.2.5
+httpx>=0.28

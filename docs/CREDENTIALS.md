@@ -62,13 +62,16 @@ Google Cloud Console → 启用 YouTube Data API v3 → 创建 API Key → 限�
 
 1. 使用专用 B 站账号登录浏览器。
 2. 打开开发者工具 → Application/存储 → Cookies → `https://www.bilibili.com`。
-3. 复制 `SESSDATA` 的值。
+3. 复制 `SESSDATA` 和 `bili_jct` 的值。
 4. 在插件配置中设置：
    - `bilibili.enable: true`
    - `bilibili.sessdata: <SESSDATA>`
+   - `bilibili.bili_jct: <bili_jct>`
    - `bilibili.allow_download: false`（默认关闭）
 
-Cookie 会过期；失效后重新复制。公开内容可不填 Cookie，但字幕/部分接口会受限。
+Cookie 会过期；`SESSDATA` 的第二个逗号字段是过期时间戳。公开内容可不填 Cookie，
+搜索/详情仍可用；字幕通常需要有效登录且视频本身有字幕。当前开发实例的 Cookie 已过期，
+需要重新复制。
 
 ## 番茄小说
 

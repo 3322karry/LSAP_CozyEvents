@@ -119,6 +119,30 @@ class CozyConfig:
             return 1.0
 
     @property
+    def bilibili_enabled(self) -> bool:
+        return bool(self.section("bilibili").get("enable", False))
+
+    @property
+    def bilibili_sessdata(self) -> str:
+        return str(self.section("bilibili").get("sessdata", "") or "")
+
+    @property
+    def bilibili_jct(self) -> str:
+        return str(self.section("bilibili").get("bili_jct", "") or "")
+
+    @property
+    def bilibili_allow_download(self) -> bool:
+        return bool(self.section("bilibili").get("allow_download", False))
+
+    @property
+    def bilibili_request_interval(self) -> float:
+        value = self.section("bilibili").get("request_interval", 1.0)
+        try:
+            return max(0.0, float(value))
+        except (TypeError, ValueError):
+            return 1.0
+
+    @property
     def games_enabled(self) -> list[str]:
         values = self.section("games").get("enabled") or []
         if not isinstance(values, list):

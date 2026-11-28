@@ -148,10 +148,21 @@
         "default": "",
         "secret": true
       },
+      "bili_jct": {
+        "type": "string",
+        "description": "Bilibili bili_jct Cookie（CSRF）；与 SESSDATA 配套",
+        "default": "",
+        "secret": true
+      },
       "allow_download": {
         "type": "bool",
         "description": "允许下载视频/音频；默认关闭",
         "default": false
+      },
+      "request_interval": {
+        "type": "float",
+        "description": "两次 Bilibili 请求的最小间隔（秒）",
+        "default": 1.0
       }
     }
   },
