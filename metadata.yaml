@@ -1,0 +1,9 @@
+name: astrbot_plugin_lsap_cozyevents
+display_name: LSAP_CozyEvents
+short_desc: LSAP 系列的活动与事件插件（开发中）。
+desc: >-
+  LSAP 系列的活动与事件插件。当前为可运行的骨架版本，业务功能等待需求录入后实现。
+version: 0.1.0
+author: LampyStar
+repo: https://github.com/3322karry/LSAP_CozyEvents
+# astrbot_version: ">=4.16,<5"   # 兼容范围验证后再启用

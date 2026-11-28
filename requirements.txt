@@ -1,0 +1,3 @@
+# 本插件当前无第三方依赖。
+# 新增依赖时按 pip requirements 格式填写，例如：
+# aiohttp>=3.11
