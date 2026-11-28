@@ -6,7 +6,7 @@ LSAP 系列的活动与事件 AstrBot 插件。
 
 ## 环境要求
 
-- AstrBot 4.x（本地开发实例为 `4.30.0-beta.2`）
+- AstrBot `4.29.4`（稳定版，本地开发实例已固定该版本）
 - Python 3.12（AstrBot 当前要求）
 
 ## 安装
@@ -62,6 +62,16 @@ python -m unittest discover -s tests -v
 ```powershell
 pwsh -File ..\..\scripts\check.ps1 -Project LSAP_CozyEvents
 ```
+
+## OpenAPI 自动测试
+
+主工作区提供 OpenAPI 基线测试脚本，会临时创建 API Key、验证插件列表/详情/重载/README/配置 schema，并通过 `/api/v1/chat` 回环测试 `/cozyevents` 与 `/cozy`：
+
+```powershell
+..\..\dev\astrbot-src\.venv\Scripts\python.exe ..\..\scripts\openapi_plugin_test.py --project LSAP_CozyEvents
+```
+
+测试用例在 [`tests/openapi_cases.yaml`](tests/openapi_cases.yaml)。业务功能用例待需求录入、功能实现后补充。
 
 ## 开发规范
 
