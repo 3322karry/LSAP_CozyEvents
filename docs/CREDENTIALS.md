@@ -10,6 +10,11 @@ AstrBot/data/config/astrbot_plugin_lsap_cozyevents_config.json
 `secret: true` 只负责 WebUI 遮罩，**不会加密文件内容**。请使用专用账号，不要把配置截图、
 日志或凭据提交到 GitHub。
 
+如果本机访问 Pixiv/YouTube/Bilibili 需要代理，请在 AstrBot 全局配置设置
+`http_proxy`（例如 `http://127.0.0.1:7890`）并重启；`no_proxy` 建议只保留
+`localhost,127.0.0.1,::1,10.*,192.168.*`，不要加入 `[::1]`（会导致部分 httpx provider
+初始化失败）。
+
 ## Pixiv
 
 Pixiv 没有面向第三方阅读的公开官方内容 API；本插件通过 `pixivpy3` 使用非官方 App API。
