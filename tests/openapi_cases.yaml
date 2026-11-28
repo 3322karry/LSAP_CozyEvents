@@ -3,7 +3,7 @@ commands:
   - message: "/cozyevents"
     expect_contains:
       - "LSAP_CozyEvents"
-      - "0.3.0"
+      - "0.4.0"
       - "本地书库"
   - message: "/cozy"
     expect_contains:
@@ -23,6 +23,12 @@ commands:
   - message: "/videos"
     expect_contains:
       - "视频"
+  - message: "/game"
+    expect_contains:
+      - "游戏"
+  - message: "/games"
+    expect_contains:
+      - "游戏"
 
 llm:
   message: "只回复：pong"

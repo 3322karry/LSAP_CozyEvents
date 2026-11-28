@@ -65,6 +65,16 @@
         "description": "允许 bot 修改账号状态（关注/收藏等）；建议先用专用账号验证",
         "default": false
       },
+      "allow_r18": {
+        "type": "bool",
+        "description": "可选：允许 Pixiv R-18 作品（默认关闭）",
+        "default": false
+      },
+      "allow_r18g": {
+        "type": "bool",
+        "description": "可选：允许 Pixiv R-18G 作品（默认关闭；需自行确认内容安全）",
+        "default": false
+      },
       "request_interval": {
         "type": "float",
         "description": "两次 Pixiv 请求的最小间隔（秒）",

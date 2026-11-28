@@ -72,7 +72,7 @@ NovelSource / VideoSource
 - **P3 YouTube**：官方 Data API 有配额/审批门槛，当前已完成 yt-dlp 搜索/元数据 + 字幕（`youtube-transcript-api`，失败回退 yt-dlp `json3`）；官方 API 作为未来可选。真实视频已实测。
 - **P4 Bilibili**：WBI 签名、搜索/详情/字幕；SESSDATA 可选。
 - **P5 视频关键帧**：ffmpeg 抽帧 + 多模态摘要；可选依赖。
-- **P6 游戏**：3 款 clean-room 文字游戏 + 存档。
+- **P6 游戏**：已完成 3 款 clean-room 文字游戏（Wumpus、Hammurabi、遗迹探险）+ SQLite 存档 + `/game` 指令 + `game_action` 工具，真实聊天实测通过。
 - **P7 发布**：限速、错误处理、文档、CI、0.2.x。
 
 ## 测试策略

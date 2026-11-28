@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import random
+
 from astrbot.api import AstrBotConfig, logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star
@@ -22,6 +24,7 @@ from .cozyevents.formatting import (
     format_video_detail,
     format_video_results,
 )
+from .cozyevents.games import GAMES
 from .cozyevents.sources.local_novel import LocalNovelSource
 from .cozyevents.sources.pixiv_novel import PixivNovelSource
 from .cozyevents.sources.youtube_video import YouTubeVideoSource
@@ -44,6 +47,13 @@ HELP_TEXT = f"""LSAP_CozyEvents v{PLUGIN_VERSION}
   /video search <关键词>       搜索视频
   /video info <ID>             查看视频信息
   /video watch <ID> [问题]     获取字幕并讨论
+
+游戏：
+  /game list                   游戏列表
+  /game start <名称>           开始游戏
+  /game status                 当前状态
+  /game <动作>                 执行游戏动作
+  /game quit                   退出当前游戏
 
 模式：excerpt（节选，默认）/ full（全文分段）/ summary（开头摘要）
 状态：/cozyevents
@@ -68,6 +78,9 @@ class CozyEventsPlugin(Star):
                 self.config.pixiv_refresh_token,
                 user_id=self.config.pixiv_user_id,
                 request_interval=self.config.pixiv_request_interval,
+                allow_r18=self.config.pixiv_allow_r18,
+                allow_r18g=self.config.pixiv_allow_r18g,
+                cache=self.storage,
             )
             novel_sources.append(self.pixiv_source)
         video_sources = []
@@ -80,6 +93,9 @@ class CozyEventsPlugin(Star):
             )
             video_sources.append(self.youtube_source)
         self.adapter = MediaAdapter(self.storage, novel_sources, video_sources)
+        self.games = {
+            name: GAMES[name] for name in self.config.games_enabled if name in GAMES
+        }
         self._ready = False
 
     async def initialize(self) -> None:
@@ -201,6 +217,52 @@ class CozyEventsPlugin(Star):
             logger.exception("video command failed")
             yield event.plain_result("❌ 处理失败，请查看 AstrBot 日志。")
 
+    @filter.command("game", alias={"games"})
+    async def game(self, event: AstrMessageEvent):
+        """经典文字游戏。"""
+        if not self._ready:
+            yield event.plain_result("LSAP_CozyEvents 未启用或尚未初始化。")
+            return
+        args = self._command_args(event, "game")
+        if not args or args[0].lower() in {"help", "?", "帮助"}:
+            yield event.plain_result(self._game_help())
+            return
+        action = args[0].lower()
+        user_id = self._user_id(event)
+        try:
+            if action == "list":
+                yield event.plain_result(await self._game_list(user_id))
+            elif action == "start":
+                yield event.plain_result(await self._game_start(args[1:], user_id))
+            elif action == "status":
+                yield event.plain_result(await self._game_status(user_id))
+            elif action == "quit":
+                yield event.plain_result(await self._game_quit(user_id))
+            else:
+                yield event.plain_result(await self._game_action(args, user_id))
+        except CozyError as exc:
+            yield event.plain_result(f"❌ {exc}")
+        except Exception:  # noqa: BLE001
+            logger.exception("game command failed")
+            yield event.plain_result("❌ 处理失败，请查看 AstrBot 日志。")
+
+    @filter.llm_tool(name="game_action")
+    async def game_action_tool(self, event: AstrMessageEvent, action: str):
+        """对当前文字游戏执行一个动作。
+
+        Args:
+            action(string): 游戏动作，例如 move 3、shoot 5、next、look。
+        """
+        if not self.games:
+            yield event.plain_result("没有启用的游戏。")
+            return
+        try:
+            yield event.plain_result(
+                await self._game_action(action.strip().split(), self._user_id(event))
+            )
+        except CozyError as exc:
+            yield event.plain_result(f"❌ {exc}")
+
     @filter.llm_tool(name="novel_search")
     async def novel_search_tool(
         self, event: AstrMessageEvent, query: str, limit: int = 5
@@ -305,6 +367,79 @@ class CozyEventsPlugin(Star):
             yield event.plain_result(text)
         except (CozyError, ValueError) as exc:
             yield event.plain_result(f"❌ {exc}")
+
+    def _game_help(self) -> str:
+        if not self.games:
+            return "没有启用的游戏；请在插件配置 games.enabled 中添加。"
+        lines = ["可用游戏："]
+        for name, game in self.games.items():
+            lines.append(f"  {name}：{game.title}")
+        lines.append("\n/game start <名称> 开始；/game <动作> 执行；/game quit 退出。")
+        return "\n".join(lines)
+
+    async def _game_list(self, user_id: str) -> str:
+        if not self.games:
+            return "没有启用的游戏。"
+        active = await self.storage.get_active_game(user_id)
+        lines = ["游戏列表："]
+        for name, game in self.games.items():
+            lines.append(f"  {name}：{game.title}")
+        if active:
+            lines.append(f"\n当前游戏：{active}")
+        lines.append("\n/game start <名称> 开始。")
+        return "\n".join(lines)
+
+    async def _game_start(self, args: list[str], user_id: str) -> str:
+        if not args:
+            raise InvalidInput("用法：/game start <名称>")
+        name = args[0].lower()
+        game = self.games.get(name)
+        if game is None:
+            raise InvalidInput(f"没有这个游戏：{name}\n{self._game_help()}")
+        state = game.new(random.Random())
+        await self.storage.save_game(user_id, name, state)
+        await self.storage.set_active_game(user_id, name)
+        return f"{game.title}\n{game.status(state)}\n\n{game.help_text()}"
+
+    async def _game_status(self, user_id: str) -> str:
+        active = await self.storage.get_active_game(user_id)
+        if not active:
+            return "当前没有进行中的游戏。用 /game start <名称> 开始。"
+        game = self.games.get(active)
+        if game is None:
+            await self.storage.clear_active_game(user_id)
+            return f"游戏 {active} 已不在启用列表，已退出。"
+        state = await self.storage.load_game(user_id, active)
+        if state is None:
+            return f"{game.title} 没有存档。"
+        return f"{game.title}\n{game.status(state)}"
+
+    async def _game_quit(self, user_id: str) -> str:
+        active = await self.storage.get_active_game(user_id)
+        if not active:
+            return "当前没有进行中的游戏。"
+        await self.storage.clear_active_game(user_id)
+        return f"已退出 {active}；存档保留，可用 /game start {active} 重新开始。"
+
+    async def _game_action(self, args: list[str], user_id: str) -> str:
+        uid = user_id
+        active = await self.storage.get_active_game(uid)
+        if not active:
+            raise InvalidInput("当前没有进行中的游戏。用 /game start <名称> 开始。")
+        game = self.games.get(active)
+        if game is None:
+            raise InvalidInput(f"游戏 {active} 未启用。")
+        state = await self.storage.load_game(uid, active)
+        if state is None:
+            raise InvalidInput("存档不存在，请重新开始。")
+        if not args:
+            return game.status(state)
+        state, text, finished = game.handle(state, " ".join(args))
+        await self.storage.save_game(uid, active, state)
+        if finished:
+            await self.storage.clear_active_game(uid)
+            text += "\n\n游戏结束。用 /game start <名称> 重新开始。"
+        return text
 
     async def _video_search(self, args: list[str]) -> str:
         query = " ".join(args).strip()
@@ -458,6 +593,6 @@ class CozyEventsPlugin(Star):
         parts = (event.message_str or "").strip().split()
         if parts:
             parts[0] = parts[0].lstrip("/").split("@", 1)[0]
-        if parts and parts[0].lower() in {command, "books", "videos"}:
+        if parts and parts[0].lower() in {command, "books", "videos", "games"}:
             parts = parts[1:]
         return parts

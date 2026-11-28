@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.4.0] - 2026-11-29
+
+### Added
+
+- Pixiv R-18 / R-18G 可选配置；默认关闭，本地缓存筛选。
+- Pixiv 搜索结果本地缓存（SQLite `source_cache`，6 小时 TTL）；切换 R18 开关不重新请求。
+- 三款 clean-room 文字游戏：Wumpus、Hammurabi、遗迹探险。
+- `/game` 指令组：`list`、`start`、`status`、`quit`、动作；SQLite 存档按用户隔离。
+- LLM Tool：`game_action`。
+- 游戏与缓存单元测试。
+
+### Changed
+
+- 版本从 0.3.0 升至 0.4.0。
+- 开发实例开启 `pixiv.allow_r18` 与 `allow_r18g`（发行默认仍为关闭）。
+
+### Known limitations
+
+- 视频关键帧尚未实现。
+- Bilibili、番茄尚未实现。
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

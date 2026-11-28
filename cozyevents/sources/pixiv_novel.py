@@ -12,6 +12,7 @@ import html
 import logging
 import re
 from collections.abc import Callable
+from dataclasses import asdict
 from typing import Any
 
 from ..errors import (
@@ -32,6 +33,7 @@ from ..models import (
 logger = logging.getLogger(__name__)
 
 PIXIV_URL = "https://www.pixiv.net/novel/show.php?id={novel_id}"
+CACHE_TTL_SECONDS = 6 * 60 * 60
 _BR_RE = re.compile(r"(?i)<br\s*/?>")
 _TAG_RE = re.compile(r"<[^>]+>")
 _ANNOUNCEMENT_KEYWORDS = (
@@ -78,11 +80,17 @@ class PixivNovelSource:
         *,
         user_id: str = "",
         request_interval: float = 1.0,
+        allow_r18: bool = False,
+        allow_r18g: bool = False,
         client_factory: Callable[[], Any] | None = None,
+        cache: Any | None = None,
     ) -> None:
         self.refresh_token = (refresh_token or "").strip()
         self.user_id = str(user_id or "").strip()
         self.request_interval = max(0.0, float(request_interval))
+        self.allow_r18 = allow_r18
+        self.allow_r18g = allow_r18g
+        self.cache = cache
         self._client_factory = client_factory or _default_client_factory
         self._client: Any | None = None
         self._login_lock = asyncio.Lock()
@@ -103,27 +111,30 @@ class PixivNovelSource:
         query = query.strip()
         if not query:
             return []
-        data = await self._call(
-            "search_novel",
-            query,
-            search_target="keyword",
-            sort="date_desc",
-        )
-        novels = data.get("novels") or []
-        results: list[NovelSummary] = []
-        for novel in novels[:limit]:
-            summary = self._summary(novel)
-            if summary is not None:
-                results.append(summary)
-        return results
+        cache_key = f"pixiv:search:{query.casefold()}"
+        summaries = await self._cache_get_summaries(cache_key)
+        if summaries is None:
+            data = await self._call(
+                "search_novel",
+                query,
+                search_target="keyword",
+                sort="date_desc",
+            )
+            summaries = []
+            for novel in data.get("novels") or []:
+                summary = self._summary(novel)
+                if summary is not None:
+                    summaries.append(summary)
+            await self._cache_set_summaries(cache_key, summaries)
+        return [item for item in summaries if self._visible(item)][:limit]
 
     async def get_detail(self, novel_id: str) -> NovelDetail:
         numeric_id = self._numeric_id(novel_id)
         data = await self._call("novel_detail", numeric_id)
         novel = data.get("novel") or data
         summary = self._summary(novel)
-        if summary is None:
-            raise NotFound(f"Pixiv 小说不存在：{novel_id}")
+        if summary is None or not self._visible(summary):
+            raise NotFound(f"Pixiv 小说不存在或已被本地筛选规则隐藏：{novel_id}")
         return NovelDetail(
             id=summary.id,
             source=self.source_id,
@@ -139,6 +150,7 @@ class PixivNovelSource:
     async def get_chapter(self, novel_id: str, chapter_index: int) -> ChapterContent:
         if chapter_index != 0:
             raise NotFound("Pixiv 小说只有一个正文章节。")
+        detail = await self.get_detail(novel_id)
         numeric_id = self._numeric_id(novel_id)
         data = await self._call("novel_text", numeric_id)
         novel = data.get("novel") or data
@@ -155,7 +167,7 @@ class PixivNovelSource:
         title = _clean_text(data.get("title") or novel.get("title") or "正文")
         return ChapterContent(
             novel_id=f"pixiv:{numeric_id}",
-            novel_title=title,
+            novel_title=detail.title or title,
             index=0,
             title="正文",
             text=text,
@@ -169,7 +181,7 @@ class PixivNovelSource:
         results: list[NovelSummary] = []
         for novel in (data.get("novels") or [])[:limit]:
             summary = self._summary(novel)
-            if summary is not None:
+            if summary is not None and self._visible(summary):
                 results.append(summary)
         return results
 
@@ -179,7 +191,7 @@ class PixivNovelSource:
         results: list[NovelSummary] = []
         for novel in (data.get("novels") or [])[:limit]:
             summary = self._summary(novel)
-            if summary is not None:
+            if summary is not None and self._visible(summary):
                 results.append(summary)
         return results
 
@@ -201,7 +213,7 @@ class PixivNovelSource:
             data = await self._call("user_bookmarks_novel", user_id)
             for novel in (data.get("novels") or [])[:limit]:
                 summary = self._summary(novel)
-                if summary is not None:
+                if summary is not None and self._visible(summary):
                     scores[summary.id] = InterestItem(novel=summary, score=2.0)
         except Exception as exc:  # noqa: BLE001 - keep follows if bookmarks fail
             errors.append(exc)
@@ -287,30 +299,23 @@ class PixivNovelSource:
             raise InvalidInput(f"Pixiv 小说 ID 必须是数字：{novel_id}")
         return raw
 
-    @staticmethod
-    def _summary(novel: dict[str, Any]) -> NovelSummary | None:
+    def _summary(self, novel: dict[str, Any]) -> NovelSummary | None:
         novel_id = novel.get("id")
         if novel_id is None:
             return None
         try:
-            if int(novel.get("x_restrict", 0) or 0) != 0:
-                return None
+            restriction = int(novel.get("x_restrict", 0) or 0)
         except (TypeError, ValueError):
-            pass
+            restriction = 0
+        if restriction not in {0, 1, 2}:
+            restriction = 0
         user = novel.get("user") or {}
-        author = _clean_text(user.get("name") or "")
-        title = _clean_text(novel.get("title") or "无标题")
-        author_key = author.casefold()
-        if "事務局" in author or author_key in {"pixiv", "pixiv公式"}:
-            return None
-        if any(keyword in title for keyword in _ANNOUNCEMENT_KEYWORDS):
-            return None
         tags = novel.get("tags") or []
         return NovelSummary(
             id=f"pixiv:{novel_id}",
             source="pixiv",
-            title=title,
-            author=author,
+            title=_clean_text(novel.get("title") or "无标题"),
+            author=_clean_text(user.get("name") or ""),
             description=_clean_text(novel.get("caption") or "")[:500],
             tags=tuple(
                 _clean_text(tag.get("name"))
@@ -319,4 +324,58 @@ class PixivNovelSource:
             ),
             url=PIXIV_URL.format(novel_id=novel_id),
             chapter_count=1,
+            restriction=restriction,
         )
+
+    def _visible(self, summary: NovelSummary) -> bool:
+        """Apply local cache-side filters without another API request."""
+        if summary.restriction == 1 and not self.allow_r18:
+            return False
+        if summary.restriction == 2 and not self.allow_r18g:
+            return False
+        author_key = summary.author.casefold()
+        if "事務局" in summary.author or author_key in {"pixiv", "pixiv公式"}:
+            return False
+        return not any(keyword in summary.title for keyword in _ANNOUNCEMENT_KEYWORDS)
+
+    async def _cache_get_summaries(self, key: str) -> list[NovelSummary] | None:
+        if self.cache is None:
+            return None
+        getter = getattr(self.cache, "get_cache", None)
+        if not callable(getter):
+            return None
+        try:
+            payload = await getter(key)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Pixiv cache read failed: %s", exc)
+            return None
+        if not isinstance(payload, list):
+            return None
+        summaries: list[NovelSummary] = []
+        for item in payload:
+            if not isinstance(item, dict):
+                continue
+            data = dict(item)
+            data["tags"] = tuple(data.get("tags") or [])
+            try:
+                summaries.append(NovelSummary(**data))
+            except TypeError:
+                continue
+        return summaries
+
+    async def _cache_set_summaries(
+        self, key: str, summaries: list[NovelSummary]
+    ) -> None:
+        if self.cache is None:
+            return
+        setter = getattr(self.cache, "set_cache", None)
+        if not callable(setter):
+            return
+        try:
+            await setter(
+                key,
+                [asdict(summary) for summary in summaries],
+                CACHE_TTL_SECONDS,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Pixiv cache write failed: %s", exc)

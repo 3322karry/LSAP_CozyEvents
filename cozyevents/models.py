@@ -17,6 +17,7 @@ class NovelSummary:
     tags: tuple[str, ...] = ()
     url: str = ""
     chapter_count: int = 0
+    restriction: int = 0
 
 
 @dataclass(slots=True)

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import time
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import aiosqlite
 
@@ -47,6 +49,27 @@ CREATE TABLE IF NOT EXISTS interests (
     tags TEXT NOT NULL DEFAULT '[]',
     url TEXT NOT NULL DEFAULT '',
     score REAL NOT NULL DEFAULT 1.0,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS source_cache (
+    key TEXT PRIMARY KEY,
+    payload TEXT NOT NULL,
+    expires_at REAL NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS game_saves (
+    user_id TEXT NOT NULL,
+    game TEXT NOT NULL,
+    state TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, game)
+);
+
+CREATE TABLE IF NOT EXISTS game_active (
+    user_id TEXT PRIMARY KEY,
+    game TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
 """
@@ -262,6 +285,101 @@ class Storage:
         cursor = await self.db.execute("SELECT COUNT(*) AS n FROM interests")
         row = await cursor.fetchone()
         return int(row["n"]) if row else 0
+
+    async def get_cache(self, key: str) -> Any | None:
+        cursor = await self.db.execute(
+            "SELECT payload, expires_at FROM source_cache WHERE key = ?", (key,)
+        )
+        row = await cursor.fetchone()
+        if row is None:
+            return None
+        if float(row["expires_at"]) <= time.time():
+            await self.db.execute("DELETE FROM source_cache WHERE key = ?", (key,))
+            await self.db.commit()
+            return None
+        try:
+            return json.loads(row["payload"])
+        except json.JSONDecodeError:
+            return None
+
+    async def set_cache(self, key: str, payload: Any, ttl_seconds: int) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        await self.db.execute(
+            """
+            INSERT INTO source_cache (key, payload, expires_at, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+                payload = excluded.payload,
+                expires_at = excluded.expires_at,
+                updated_at = excluded.updated_at
+            """,
+            (
+                key,
+                json.dumps(payload, ensure_ascii=False),
+                time.time() + ttl_seconds,
+                now,
+            ),
+        )
+        await self.db.commit()
+
+    async def save_game(self, user_id: str, game: str, state: dict[str, Any]) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        await self.db.execute(
+            """
+            INSERT INTO game_saves (user_id, game, state, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_id, game) DO UPDATE SET
+                state = excluded.state,
+                updated_at = excluded.updated_at
+            """,
+            (user_id, game, json.dumps(state, ensure_ascii=False), now),
+        )
+        await self.db.commit()
+
+    async def load_game(self, user_id: str, game: str) -> dict[str, Any] | None:
+        cursor = await self.db.execute(
+            "SELECT state FROM game_saves WHERE user_id = ? AND game = ?",
+            (user_id, game),
+        )
+        row = await cursor.fetchone()
+        if row is None:
+            return None
+        try:
+            state = json.loads(row["state"])
+        except json.JSONDecodeError:
+            return None
+        return state if isinstance(state, dict) else None
+
+    async def delete_game(self, user_id: str, game: str) -> None:
+        await self.db.execute(
+            "DELETE FROM game_saves WHERE user_id = ? AND game = ?", (user_id, game)
+        )
+        await self.db.commit()
+
+    async def set_active_game(self, user_id: str, game: str) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        await self.db.execute(
+            """
+            INSERT INTO game_active (user_id, game, updated_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                game = excluded.game,
+                updated_at = excluded.updated_at
+            """,
+            (user_id, game, now),
+        )
+        await self.db.commit()
+
+    async def get_active_game(self, user_id: str) -> str | None:
+        cursor = await self.db.execute(
+            "SELECT game FROM game_active WHERE user_id = ?", (user_id,)
+        )
+        row = await cursor.fetchone()
+        return str(row["game"]) if row else None
+
+    async def clear_active_game(self, user_id: str) -> None:
+        await self.db.execute("DELETE FROM game_active WHERE user_id = ?", (user_id,))
+        await self.db.commit()
 
     @staticmethod
     def _summary_from_row(row: aiosqlite.Row) -> NovelSummary:

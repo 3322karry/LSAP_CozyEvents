@@ -48,6 +48,37 @@ OFFICIAL = {
     "text_length": 10,
 }
 
+R18 = {
+    "id": 201,
+    "title": "限制级小说",
+    "caption": "R18 测试。",
+    "user": {"name": "限制作者"},
+    "tags": [{"name": "R18"}],
+    "x_restrict": 1,
+    "text_length": 50,
+}
+
+R18G = {
+    "id": 202,
+    "title": "更限制级小说",
+    "caption": "R18G 测试。",
+    "user": {"name": "限制作者"},
+    "tags": [{"name": "R18G"}],
+    "x_restrict": 2,
+    "text_length": 50,
+}
+
+
+class FakeCache:
+    def __init__(self) -> None:
+        self.data: dict[str, object] = {}
+
+    async def get_cache(self, key: str):
+        return self.data.get(key)
+
+    async def set_cache(self, key: str, payload, ttl_seconds: int) -> None:
+        self.data[key] = payload
+
 
 class FakePixivClient:
     user_id = 12345
@@ -55,13 +86,15 @@ class FakePixivClient:
     def __init__(self) -> None:
         self.auth_token = ""
         self.refresh_token = "rotated-token"
+        self.search_calls = 0
 
     def auth(self, refresh_token: str | None = None, **kwargs) -> dict:
         self.auth_token = refresh_token or ""
         return {}
 
     def search_novel(self, word: str, **kwargs) -> dict:
-        return {"novels": [NOVEL, OFFICIAL]}
+        self.search_calls += 1
+        return {"novels": [NOVEL, OFFICIAL, R18]}
 
     def novel_detail(self, novel_id: int | str) -> dict:
         return {"novel": NOVEL}
@@ -141,3 +174,43 @@ class PixivNovelSourceTest(unittest.IsolatedAsyncioTestCase):
         )
         with self.assertRaises(AuthRequired):
             await source.search("星海")
+
+    async def test_r18_and_r18g_are_opt_in_via_local_cache(self) -> None:
+        cache = FakeCache()
+        fake = FakePixivClient()
+        default_source = PixivNovelSource(
+            "token",
+            client_factory=lambda: fake,
+            request_interval=0,
+            cache=cache,
+        )
+        results = await default_source.search("星海")
+        self.assertEqual([item.id for item in results], ["pixiv:100"])
+        self.assertEqual(fake.search_calls, 1)
+
+        r18_source = PixivNovelSource(
+            "token",
+            client_factory=lambda: fake,
+            request_interval=0,
+            allow_r18=True,
+            cache=cache,
+        )
+        results = await r18_source.search("星海")
+        self.assertEqual([item.id for item in results], ["pixiv:100", "pixiv:201"])
+        self.assertEqual(fake.search_calls, 1)
+
+        r18g_source = PixivNovelSource(
+            "token",
+            client_factory=lambda: fake,
+            request_interval=0,
+            allow_r18g=True,
+            cache=cache,
+        )
+        r18g_summary = r18g_source._summary(R18G)
+        self.assertIsNotNone(r18g_summary)
+        assert r18g_summary is not None
+        self.assertTrue(r18g_source._visible(r18g_summary))
+        r18_summary = r18g_source._summary(R18)
+        self.assertIsNotNone(r18_summary)
+        assert r18_summary is not None
+        self.assertFalse(r18g_source._visible(r18_summary))

@@ -91,3 +91,20 @@ class StorageTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.storage.count_interests(), 2)
         tags = await self.storage.interest_tags()
         self.assertEqual(tags[0], ("星海", 2))
+
+    async def test_source_cache_roundtrip_and_expiry(self) -> None:
+        await self.storage.set_cache("k", {"value": 1}, ttl_seconds=60)
+        self.assertEqual(await self.storage.get_cache("k"), {"value": 1})
+        await self.storage.set_cache("expired", {"value": 2}, ttl_seconds=-1)
+        self.assertIsNone(await self.storage.get_cache("expired"))
+
+    async def test_game_save_and_active(self) -> None:
+        await self.storage.save_game("u", "wumpus", {"room": 3, "alive": True})
+        self.assertEqual(
+            await self.storage.load_game("u", "wumpus"),
+            {"room": 3, "alive": True},
+        )
+        await self.storage.set_active_game("u", "wumpus")
+        self.assertEqual(await self.storage.get_active_game("u"), "wumpus")
+        await self.storage.clear_active_game("u")
+        self.assertIsNone(await self.storage.get_active_game("u"))

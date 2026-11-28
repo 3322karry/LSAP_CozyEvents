@@ -88,6 +88,14 @@ class CozyConfig:
         return bool(self.section("pixiv").get("interest_write", False))
 
     @property
+    def pixiv_allow_r18(self) -> bool:
+        return bool(self.section("pixiv").get("allow_r18", False))
+
+    @property
+    def pixiv_allow_r18g(self) -> bool:
+        return bool(self.section("pixiv").get("allow_r18g", False))
+
+    @property
     def youtube_enabled(self) -> bool:
         return bool(self.section("youtube").get("enable", False))
 
@@ -109,6 +117,13 @@ class CozyConfig:
             return max(0.0, float(value))
         except (TypeError, ValueError):
             return 1.0
+
+    @property
+    def games_enabled(self) -> list[str]:
+        values = self.section("games").get("enabled") or []
+        if not isinstance(values, list):
+            return []
+        return [str(value) for value in values if str(value).strip()]
 
     def update_pixiv_refresh_token(self, token: str) -> bool:
         """Persist a Pixiv-rotated refresh token into the AstrBot config.

@@ -2,7 +2,7 @@
 
 LSAP 系列的活动、阅读与娱乐 AstrBot 插件。
 
-> 状态：**v0.3.0**。本地小说、Pixiv 只读源、Pixiv 兴趣画像、YouTube 搜索/字幕已实测；番茄、Bilibili 与文字游戏按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 分阶段接入。
+> 状态：**v0.4.0**。本地小说、Pixiv 只读源/兴趣画像、R18 可选过滤、YouTube 搜索/字幕、三款文字游戏已实测；番茄、Bilibili 与视频关键帧按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 继续。
 
 ## 环境要求
 
@@ -57,6 +57,10 @@ AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
 | `/video search <关键词>` | 搜索 YouTube 视频 |
 | `/video info <ID>` | 查看视频信息 |
 | `/video watch <ID> [问题]` | 获取字幕节选并讨论 |
+| `/game list` | 游戏列表 |
+| `/game start <名称>` | 开始游戏（wumpus / hammurabi / adventure） |
+| `/game <动作>` | 执行游戏动作 |
+| `/game quit` | 退出当前游戏 |
 | `/cozyevents`（别名 `/cozy`） | 插件状态与媒体源信息 |
 
 模式：`excerpt`（节选，默认）、`full`（全文分段）、`summary`（开头摘要）。默认值可在 WebUI 配置 `novel.output_mode`。
@@ -68,6 +72,23 @@ AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
 `/novel interests` 会把兴趣写入本地 SQLite 并输出高频标签。小说收藏/关注写入尚未实现
 （`pixivpy3` 未提供对应接口）。获取 token 与安全说明见
 [`docs/CREDENTIALS.md`](docs/CREDENTIALS.md)。
+
+R18 / R18G 为**可选配置**，默认关闭：
+
+- `pixiv.allow_r18: true` 才会显示 R-18 作品
+- `pixiv.allow_r18g: true` 才会显示 R-18G 作品
+- 过滤在本地缓存上执行；切换开关不需要重新请求 Pixiv
+- 官方公告和 `pixiv事務局` 始终过滤
+
+### 游戏
+
+三款 clean-room 文字游戏：
+
+- `wumpus`：洞窟探索、弓箭、陷阱与蝙蝠
+- `hammurabi`：十年土地/粮食/人口经营
+- `adventure`：迷你遗迹探险，找钥匙、开石门、取宝
+
+存档写入 SQLite，按用户隔离。
 
 ### YouTube
 
@@ -82,6 +103,7 @@ AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
 - `novel_read(novel_id, chapter)`：读取章节节选
 - `video_search(query, limit)`：搜索 YouTube 视频
 - `video_watch(video_id, question)`：获取视频信息与字幕节选
+- `game_action(action)`：对当前游戏执行动作
 
 ## 目录
 
@@ -100,6 +122,7 @@ AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
 │     ├─ local_novel.py       # 本地 TXT/Markdown 源
 │     ├─ pixiv_novel.py       # Pixiv 只读源（pixivpy3）
 │     └─ youtube_video.py     # YouTube 搜索/元数据/字幕
+│  └─ games/                  # wumpus / hammurabi / adventure
 ├─ tests/                     # 单元测试 + OpenAPI 用例
 ├─ docs/IMPLEMENTATION.md     # 已确认的实施计划
 └─ docs/CREDENTIALS.md        # Pixiv / YouTube / Bilibili 凭据说明
