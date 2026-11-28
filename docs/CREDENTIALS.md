@@ -31,8 +31,15 @@ Pixiv 没有面向第三方阅读的公开官方内容 API；本插件通过 `pi
    - `pixiv.interest_write`: 当前只读；写入能力待接口验证后再启用
 4. 重载插件，查看日志中的 `Pixiv source authenticated`。
 
-当前已实现：搜索、详情、正文、收藏小说读取。小说收藏/关注的写入接口 `pixivpy3`
-没有提供，因此 `interest_write` 只是预留开关，尚未执行任何写操作。
+当前已实现：搜索、详情、正文、收藏/关注/推荐读取、兴趣画像。小说收藏/关注的写入接口
+`pixivpy3` 没有提供，因此 `interest_write` 只是预留开关，尚未执行任何写操作。
+
+R18/R18G 为可选配置，默认关闭：
+
+- `pixiv.allow_r18: true` 才显示 R-18
+- `pixiv.allow_r18g: true` 才显示 R-18G
+- 过滤在本地搜索缓存（SQLite `source_cache`，6 小时）上执行；切换开关不会重新请求
+- 官方公告与 `pixiv事務局` 始终过滤
 
 ## YouTube
 
