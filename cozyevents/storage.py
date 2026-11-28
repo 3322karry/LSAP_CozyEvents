@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
 import aiosqlite
 
-from .models import ChapterRef, NovelDetail, NovelSummary
+from .models import ChapterRef, InterestItem, NovelDetail, NovelSummary
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS novels (
@@ -36,6 +37,17 @@ CREATE TABLE IF NOT EXISTS reading_progress (
     chapter_index INTEGER NOT NULL,
     updated_at TEXT NOT NULL,
     PRIMARY KEY (user_id, novel_id)
+);
+
+CREATE TABLE IF NOT EXISTS interests (
+    id TEXT PRIMARY KEY,
+    source TEXT NOT NULL,
+    title TEXT NOT NULL,
+    author TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '[]',
+    url TEXT NOT NULL DEFAULT '',
+    score REAL NOT NULL DEFAULT 1.0,
+    updated_at TEXT NOT NULL
 );
 """
 
@@ -180,6 +192,74 @@ class Storage:
 
     async def count_novels(self) -> int:
         cursor = await self.db.execute("SELECT COUNT(*) AS n FROM novels")
+        row = await cursor.fetchone()
+        return int(row["n"]) if row else 0
+
+    async def replace_interests(self, source: str, items: list[InterestItem]) -> None:
+        """Replace the interest profile for one source."""
+        now = datetime.now(timezone.utc).isoformat()
+        await self.db.execute("DELETE FROM interests WHERE source = ?", (source,))
+        unique: dict[str, InterestItem] = {}
+        for item in items:
+            current = unique.get(item.novel.id)
+            if current is None or item.score > current.score:
+                unique[item.novel.id] = item
+        await self.db.executemany(
+            """
+            INSERT INTO interests
+                (id, source, title, author, tags, url, score, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    item.novel.id,
+                    source,
+                    item.novel.title,
+                    item.novel.author,
+                    json.dumps(list(item.novel.tags), ensure_ascii=False),
+                    item.novel.url,
+                    float(item.score),
+                    now,
+                )
+                for item in unique.values()
+            ],
+        )
+        await self.db.commit()
+
+    async def list_interests(self, limit: int = 50) -> list[InterestItem]:
+        cursor = await self.db.execute(
+            """
+            SELECT id, source, title, author, tags, url, score
+            FROM interests ORDER BY score DESC, updated_at DESC LIMIT ?
+            """,
+            (limit,),
+        )
+        rows = await cursor.fetchall()
+        return [
+            InterestItem(
+                novel=NovelSummary(
+                    id=row["id"],
+                    source=row["source"],
+                    title=row["title"],
+                    author=row["author"],
+                    tags=tuple(json.loads(row["tags"] or "[]")),
+                    url=row["url"],
+                ),
+                score=float(row["score"]),
+            )
+            for row in rows
+        ]
+
+    async def interest_tags(self, limit: int = 20) -> list[tuple[str, int]]:
+        cursor = await self.db.execute("SELECT tags FROM interests")
+        counter: Counter[str] = Counter()
+        for row in await cursor.fetchall():
+            for tag in json.loads(row["tags"] or "[]"):
+                counter[str(tag)] += 1
+        return counter.most_common(limit)
+
+    async def count_interests(self) -> int:
+        cursor = await self.db.execute("SELECT COUNT(*) AS n FROM interests")
         row = await cursor.fetchone()
         return int(row["n"]) if row else 0
 

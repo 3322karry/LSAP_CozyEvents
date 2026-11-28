@@ -113,8 +113,13 @@
       },
       "allow_ytdlp": {
         "type": "bool",
-        "description": "允许 yt-dlp 作为可选下载/兜底；默认关闭",
-        "default": false
+        "description": "当前默认使用 yt-dlp 搜索/字幕；官方 Data API 需配额审批",
+        "default": true
+      },
+      "request_interval": {
+        "type": "float",
+        "description": "两次 YouTube 请求的最小间隔（秒）",
+        "default": 1.0
       }
     }
   },

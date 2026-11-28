@@ -10,7 +10,12 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from cozyevents.models import ChapterRef, NovelDetail  # noqa: E402
+from cozyevents.models import (  # noqa: E402
+    ChapterRef,
+    InterestItem,
+    NovelDetail,
+    NovelSummary,
+)
 from cozyevents.storage import Storage  # noqa: E402
 
 
@@ -55,3 +60,34 @@ class StorageTest(unittest.IsolatedAsyncioTestCase):
 
         await self.storage.save_progress("user-1", "local:test", 2)
         self.assertEqual(await self.storage.get_progress("user-1", "local:test"), 2)
+
+    async def test_interest_profile(self) -> None:
+        items = [
+            InterestItem(
+                novel=NovelSummary(
+                    id="pixiv:1",
+                    source="pixiv",
+                    title="星海",
+                    author="作者",
+                    tags=("星海", "科幻"),
+                ),
+                score=2.0,
+            ),
+            InterestItem(
+                novel=NovelSummary(
+                    id="pixiv:2",
+                    source="pixiv",
+                    title="远行",
+                    author="作者",
+                    tags=("星海", "旅行"),
+                ),
+                score=1.5,
+            ),
+        ]
+        await self.storage.replace_interests("pixiv", items)
+        loaded = await self.storage.list_interests()
+        self.assertEqual(len(loaded), 2)
+        self.assertEqual(loaded[0].score, 2.0)
+        self.assertEqual(await self.storage.count_interests(), 2)
+        tags = await self.storage.interest_tags()
+        self.assertEqual(tags[0], ("星海", 2))

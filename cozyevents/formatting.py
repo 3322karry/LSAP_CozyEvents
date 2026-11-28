@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
-from .models import ChapterContent, NovelDetail, NovelSummary
+from .models import (
+    ChapterContent,
+    NovelDetail,
+    NovelSummary,
+    VideoDetail,
+    VideoSummary,
+    VideoTranscript,
+)
 
 
 def format_search_results(results: list[NovelSummary]) -> str:
@@ -34,6 +41,74 @@ def format_detail(detail: NovelDetail, max_chapters: int = 30) -> str:
             lines.append(f"  … 还有 {len(detail.chapters) - max_chapters} 章")
     lines.append("\n阅读：/novel read <ID> <章节序号>")
     return "\n".join(lines)
+
+
+def format_video_results(results: list[VideoSummary]) -> str:
+    if not results:
+        return "没有找到视频。"
+    lines = ["找到以下视频："]
+    for index, item in enumerate(results, start=1):
+        duration = _duration(item.duration)
+        channel = f" — {item.channel}" if item.channel else ""
+        suffix = f" [{duration}]" if duration else ""
+        lines.append(f"{index}. {item.title}{channel}{suffix}\n   ID: {item.id}")
+    lines.append("\n用 /video info <ID> 查看详情，或 /video watch <ID> 获取字幕摘要。")
+    return "\n".join(lines)
+
+
+def format_video_detail(detail: VideoDetail) -> str:
+    lines = [
+        f"《{detail.title}》",
+        f"频道：{detail.channel or '未知'}",
+        f"时长：{_duration(detail.duration) or '未知'}",
+        f"来源：{detail.source}",
+        f"ID：{detail.id}",
+    ]
+    if detail.upload_date:
+        lines.append(f"上传：{detail.upload_date}")
+    if detail.view_count:
+        lines.append(f"播放：{detail.view_count}")
+    if detail.description:
+        lines.append(f"简介：{detail.description}")
+    lines.append("\n字幕：/video watch <ID>")
+    return "\n".join(lines)
+
+
+def build_video_watch_text(
+    detail: VideoDetail,
+    transcript: VideoTranscript,
+    *,
+    max_chars: int = 2000,
+    question: str = "",
+) -> str:
+    text = transcript.text.strip()
+    lines = [
+        f"《{detail.title}》",
+        f"频道：{detail.channel or '未知'} | 时长：{_duration(detail.duration) or '未知'}",
+        f"字幕：{transcript.language or 'unknown'}"
+        f"{'（自动生成）' if transcript.is_generated else ''}",
+    ]
+    if question:
+        lines.append(f"问题：{question}")
+    if not text:
+        lines.append("\n没有可用字幕。")
+        return "\n".join(lines)
+    excerpt = text[:max_chars]
+    lines.append("\n字幕节选：")
+    lines.append(excerpt)
+    if len(text) > max_chars:
+        lines.append(f"\n…（字幕共 {len(text)} 字符，已截断）")
+    return "\n".join(lines)
+
+
+def _duration(seconds: int) -> str:
+    if seconds <= 0:
+        return ""
+    minutes, sec = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{sec:02d}"
+    return f"{minutes}:{sec:02d}"
 
 
 def build_chapter_messages(

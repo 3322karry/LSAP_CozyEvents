@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from ..models import ChapterContent, NovelDetail, NovelSummary
+from ..models import (
+    ChapterContent,
+    NovelDetail,
+    NovelSummary,
+    VideoDetail,
+    VideoSummary,
+    VideoTranscript,
+)
 
 
 @runtime_checkable
@@ -28,4 +35,24 @@ class NovelSource(Protocol):
 
     async def get_chapter(self, novel_id: str, chapter_index: int) -> ChapterContent:
         """Return one chapter's text."""
+        ...
+
+
+@runtime_checkable
+class VideoSource(Protocol):
+    """Minimal async contract for a video source."""
+
+    source_id: str
+    display_name: str
+
+    async def search(self, query: str, limit: int = 10) -> list[VideoSummary]:
+        """Search for videos."""
+        ...
+
+    async def get_detail(self, video_id: str) -> VideoDetail:
+        """Return video metadata."""
+        ...
+
+    async def get_transcript(self, video_id: str) -> VideoTranscript:
+        """Return a transcript for the video."""
         ...

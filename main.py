@@ -16,11 +16,15 @@ from .cozyevents.constants import PLUGIN_ID, PLUGIN_VERSION
 from .cozyevents.errors import CozyError, InvalidInput
 from .cozyevents.formatting import (
     build_chapter_messages,
+    build_video_watch_text,
     format_detail,
     format_search_results,
+    format_video_detail,
+    format_video_results,
 )
 from .cozyevents.sources.local_novel import LocalNovelSource
 from .cozyevents.sources.pixiv_novel import PixivNovelSource
+from .cozyevents.sources.youtube_video import YouTubeVideoSource
 from .cozyevents.storage import Storage
 
 OUTPUT_MODES = {"excerpt", "full", "summary"}
@@ -34,6 +38,12 @@ HELP_TEXT = f"""LSAP_CozyEvents v{PLUGIN_VERSION}
   /novel continue              继续上次阅读
   /novel shelf                 查看书架
   /novel scan                  重新扫描本地书库
+  /novel interests             同步 Pixiv 收藏/关注，生成兴趣画像
+
+视频：
+  /video search <关键词>       搜索视频
+  /video info <ID>             查看视频信息
+  /video watch <ID> [问题]     获取字幕并讨论
 
 模式：excerpt（节选，默认）/ full（全文分段）/ summary（开头摘要）
 状态：/cozyevents
@@ -51,7 +61,7 @@ class CozyEventsPlugin(Star):
             self.config.library_paths,
             max_chars=self.config.max_chapter_chars,
         )
-        sources = [self.local_source]
+        novel_sources = [self.local_source]
         self.pixiv_source: PixivNovelSource | None = None
         if self.config.pixiv_enabled:
             self.pixiv_source = PixivNovelSource(
@@ -59,8 +69,17 @@ class CozyEventsPlugin(Star):
                 user_id=self.config.pixiv_user_id,
                 request_interval=self.config.pixiv_request_interval,
             )
-            sources.append(self.pixiv_source)
-        self.adapter = MediaAdapter(self.storage, sources)
+            novel_sources.append(self.pixiv_source)
+        video_sources = []
+        self.youtube_source: YouTubeVideoSource | None = None
+        if self.config.youtube_enabled:
+            self.youtube_source = YouTubeVideoSource(
+                languages=self.config.youtube_languages,
+                allow_ytdlp=self.config.youtube_allow_ytdlp,
+                request_interval=self.config.youtube_request_interval,
+            )
+            video_sources.append(self.youtube_source)
+        self.adapter = MediaAdapter(self.storage, novel_sources, video_sources)
         self._ready = False
 
     async def initialize(self) -> None:
@@ -72,6 +91,12 @@ class CozyEventsPlugin(Star):
             path.mkdir(parents=True, exist_ok=True)
         await self.storage.initialize()
         count = await self.adapter.refresh()
+        if (
+            self.pixiv_source is not None
+            and self.pixiv_source.enabled
+            and self.config.update_pixiv_refresh_token(self.pixiv_source.refresh_token)
+        ):
+            logger.info("Pixiv refresh token rotated and saved to plugin config.")
         self._ready = True
         logger.info(
             "%s v%s initialized; local library indexed %s file(s).",
@@ -94,6 +119,7 @@ class CozyEventsPlugin(Star):
         shelf = await self.adapter.list_shelf(limit=5)
         indexed = self.adapter.count_indexed()
         known = await self.adapter.count_known()
+        interests = await self.storage.count_interests()
         paths = "\n".join(f"- {path}" for path in self.config.library_paths)
         source_names = "、".join(
             source.display_name for source in self.adapter.sources.values()
@@ -103,6 +129,7 @@ class CozyEventsPlugin(Star):
             f"媒体源：{source_names}\n"
             f"本地书库文件：{indexed} 个\n"
             f"书架已记录：{known} 本\n"
+            f"兴趣条目：{interests} 本\n"
             f"书架最近：{len(shelf)} 本\n"
             f"书库目录：\n{paths}\n\n"
             "发送 /novel 查看指令。"
@@ -135,12 +162,43 @@ class CozyEventsPlugin(Star):
                     yield event.plain_result(message)
             elif action == "shelf":
                 yield event.plain_result(await self._novel_shelf())
+            elif action == "interests":
+                yield event.plain_result(await self._novel_interests(args[1:]))
             else:
                 yield event.plain_result(f"未知子指令：{action}\n\n{HELP_TEXT}")
         except CozyError as exc:
             yield event.plain_result(f"❌ {exc}")
         except Exception:  # noqa: BLE001 - keep the chat alive on source failures
             logger.exception("novel command failed")
+            yield event.plain_result("❌ 处理失败，请查看 AstrBot 日志。")
+
+    @filter.command("video", alias={"videos"})
+    async def video(self, event: AstrMessageEvent):
+        """YouTube 视频搜索、信息与字幕讨论。"""
+        if not self._ready:
+            yield event.plain_result("LSAP_CozyEvents 未启用或尚未初始化。")
+            return
+        if not self.adapter.video_sources:
+            yield event.plain_result("没有启用的视频源；请先在插件配置中开启 YouTube。")
+            return
+        args = self._command_args(event, "video")
+        if not args or args[0].lower() in {"help", "?", "帮助"}:
+            yield event.plain_result(HELP_TEXT)
+            return
+        action = args[0].lower()
+        try:
+            if action == "search":
+                yield event.plain_result(await self._video_search(args[1:]))
+            elif action == "info":
+                yield event.plain_result(await self._video_info(args[1:]))
+            elif action == "watch":
+                yield event.plain_result(await self._video_watch(args[1:]))
+            else:
+                yield event.plain_result(f"未知子指令：{action}\n\n{HELP_TEXT}")
+        except CozyError as exc:
+            yield event.plain_result(f"❌ {exc}")
+        except Exception:  # noqa: BLE001
+            logger.exception("video command failed")
             yield event.plain_result("❌ 处理失败，请查看 AstrBot 日志。")
 
     @filter.llm_tool(name="novel_search")
@@ -198,6 +256,81 @@ class CozyEventsPlugin(Star):
         except (CozyError, ValueError) as exc:
             yield event.plain_result(f"❌ {exc}")
 
+    @filter.llm_tool(name="video_search")
+    async def video_search_tool(
+        self, event: AstrMessageEvent, query: str, limit: int = 5
+    ):
+        """搜索 YouTube 视频。
+
+        Args:
+            query(string): 搜索关键词。
+            limit(number): 返回条数，1-10，默认 5。
+        """
+        if not self.adapter.video_sources:
+            yield event.plain_result("没有启用的视频源。")
+            return
+        try:
+            results = await self.adapter.search_videos(
+                query, max(1, min(int(limit), 10))
+            )
+            yield event.plain_result(format_video_results(results))
+        except CozyError as exc:
+            yield event.plain_result(f"❌ {exc}")
+
+    @filter.llm_tool(name="video_watch")
+    async def video_watch_tool(
+        self,
+        event: AstrMessageEvent,
+        video_id: str,
+        question: str = "",
+    ):
+        """获取 YouTube 视频信息与字幕节选，以便总结或回答用户问题。
+
+        Args:
+            video_id(string): 视频 ID，来自 video_search 的结果。
+            question(string): 用户想了解的问题，可为空。
+        """
+        if not self.adapter.video_sources:
+            yield event.plain_result("没有启用的视频源。")
+            return
+        try:
+            detail = await self.adapter.get_video(video_id)
+            transcript = await self.adapter.get_transcript(video_id)
+            text = build_video_watch_text(
+                detail,
+                transcript,
+                max_chars=self.config.excerpt_chars * 2,
+                question=question.strip(),
+            )
+            yield event.plain_result(text)
+        except (CozyError, ValueError) as exc:
+            yield event.plain_result(f"❌ {exc}")
+
+    async def _video_search(self, args: list[str]) -> str:
+        query = " ".join(args).strip()
+        if not query:
+            raise InvalidInput("用法：/video search <关键词>")
+        results = await self.adapter.search_videos(query, limit=10)
+        return format_video_results(results)
+
+    async def _video_info(self, args: list[str]) -> str:
+        if not args:
+            raise InvalidInput("用法：/video info <ID>")
+        detail = await self.adapter.get_video(args[0])
+        return format_video_detail(detail)
+
+    async def _video_watch(self, args: list[str]) -> str:
+        if not args:
+            raise InvalidInput("用法：/video watch <ID> [问题]")
+        detail = await self.adapter.get_video(args[0])
+        transcript = await self.adapter.get_transcript(args[0])
+        return build_video_watch_text(
+            detail,
+            transcript,
+            max_chars=self.config.excerpt_chars * 2,
+            question=" ".join(args[1:]).strip(),
+        )
+
     async def _novel_search(self, args: list[str]) -> str:
         query = " ".join(args).strip()
         if not query:
@@ -219,6 +352,36 @@ class CozyEventsPlugin(Star):
         for index, item in enumerate(shelf, start=1):
             author = f" — {item.author}" if item.author else ""
             lines.append(f"{index}. {item.title}{author}\n   ID: {item.id}")
+        return "\n".join(lines)
+
+    async def _novel_interests(self, args: list[str]) -> str:
+        if self.pixiv_source is None or not self.pixiv_source.enabled:
+            raise InvalidInput("Pixiv 未启用；请先在插件配置中填写 refresh_token。")
+        limit = 50
+        if args:
+            try:
+                limit = max(1, min(int(args[0]), 100))
+            except ValueError as exc:
+                raise InvalidInput("用法：/novel interests [数量]") from exc
+        items = await self.pixiv_source.sync_interests(limit=limit)
+        await self.storage.replace_interests("pixiv", items)
+        tags = await self.storage.interest_tags(limit=15)
+        if not items:
+            return "Pixiv 收藏/关注为空；先关注或收藏一些小说再同步。"
+        lines = [
+            f"Pixiv 兴趣画像：{len(items)} 本",
+            "高频标签："
+            + ("、".join(f"{tag}({count})" for tag, count in tags) or "无"),
+            "",
+        ]
+        for index, item in enumerate(items[:10], start=1):
+            novel = item.novel
+            author = f" — {novel.author}" if novel.author else ""
+            lines.append(
+                f"{index}. {novel.title}{author}\n"
+                f"   权重 {item.score:g} | ID: {novel.id}"
+            )
+        lines.append("\n已写入本地兴趣表；后续可用它做推荐。")
         return "\n".join(lines)
 
     async def _novel_read(self, event: AstrMessageEvent, args: list[str]):
@@ -295,6 +458,6 @@ class CozyEventsPlugin(Star):
         parts = (event.message_str or "").strip().split()
         if parts:
             parts[0] = parts[0].lstrip("/").split("@", 1)[0]
-        if parts and parts[0].lower() in {command, "books"}:
+        if parts and parts[0].lower() in {command, "books", "videos"}:
             parts = parts[1:]
         return parts

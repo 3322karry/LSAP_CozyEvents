@@ -31,18 +31,20 @@ Pixiv 没有面向第三方阅读的公开官方内容 API；本插件通过 `pi
 
 ## YouTube
 
-1. 打开 Google Cloud Console，创建或选择项目。
-2. 启用 **YouTube Data API v3**。
-3. 创建 API Key（Credentials → Create credentials → API key）。
-4. 建议把 Key 限制为 YouTube Data API v3，并设置配额/预算提醒。
-5. 在插件配置中设置：
-   - `youtube.enable: true`
-   - `youtube.api_key: <API Key>`
-   - `youtube.languages: ["zh-Hans", "zh", "en"]`
-   - `youtube.allow_ytdlp: false`（默认关闭下载兜底）
+当前实现**不需要 API Key**：使用 `yt-dlp` 搜索/元数据，`youtube-transcript-api` 读取字幕；
+字幕接口失败时自动回退到 yt-dlp 下载 `json3` 字幕。需要 AstrBot 配置可用的
+`http_proxy`（如果本机访问 YouTube 需要代理）。
 
-搜索配额有限（官方约 100 次 search/天）；字幕由 `youtube-transcript-api` 读取，
-不需要额外 Key。
+配置：
+
+- `youtube.enable: true`
+- `youtube.allow_ytdlp: true`
+- `youtube.languages: ["zh-Hans", "zh", "en"]`
+- `youtube.request_interval: 1.0`
+
+官方 YouTube Data API v3 有配额/审批门槛，暂不作为主路径。若未来申请到 Key，可再接入：
+Google Cloud Console → 启用 YouTube Data API v3 → 创建 API Key → 限制到该 API。
+官方配额约 100 次 search/天。
 
 ## Bilibili
 

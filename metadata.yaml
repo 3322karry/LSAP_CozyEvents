@@ -4,7 +4,7 @@ short_desc: 本地小说阅读与媒体娱乐插件（开发中）。
 desc: >-
   LSAP 系列的活动、阅读与娱乐插件。当前提供本地小说书库的搜索、目录、章节阅读与
   进度；Pixiv、番茄、YouTube、Bilibili 与文字游戏按计划分阶段接入。
-version: 0.2.0
+version: 0.3.0
 author: LampyStar
 repo: https://github.com/3322karry/LSAP_CozyEvents
 astrbot_version: ">=4.29.4,<5"

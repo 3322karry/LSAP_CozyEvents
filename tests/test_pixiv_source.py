@@ -15,10 +15,37 @@ from cozyevents.sources.pixiv_novel import PixivNovelSource  # noqa: E402
 NOVEL = {
     "id": 100,
     "title": "星海小说",
-    "caption": "一个测试用的小说简介。",
+    "caption": "一个测试用的小说简介。<br />第二段。",
     "user": {"name": "Pixiv作者"},
     "tags": [{"name": "星海"}, {"name": "测试"}],
     "text_length": 120,
+}
+
+NOVEL2 = {
+    "id": 101,
+    "title": "跟随小说",
+    "caption": "关注列表里的小说。",
+    "user": {"name": "跟随作者"},
+    "tags": [{"name": "跟随"}],
+    "text_length": 80,
+}
+
+NOVEL3 = {
+    "id": 102,
+    "title": "推荐小说",
+    "caption": "推荐列表里的小说。",
+    "user": {"name": "推荐作者"},
+    "tags": [{"name": "推荐"}],
+    "text_length": 60,
+}
+
+OFFICIAL = {
+    "id": 103,
+    "title": "小説企画「测试」開催",
+    "caption": "官方公告。",
+    "user": {"name": "pixiv事務局"},
+    "tags": [{"name": "公式企画"}],
+    "text_length": 10,
 }
 
 
@@ -27,22 +54,29 @@ class FakePixivClient:
 
     def __init__(self) -> None:
         self.auth_token = ""
+        self.refresh_token = "rotated-token"
 
     def auth(self, refresh_token: str | None = None, **kwargs) -> dict:
         self.auth_token = refresh_token or ""
         return {}
 
     def search_novel(self, word: str, **kwargs) -> dict:
-        return {"novels": [NOVEL]}
+        return {"novels": [NOVEL, OFFICIAL]}
 
     def novel_detail(self, novel_id: int | str) -> dict:
         return {"novel": NOVEL}
 
     def novel_text(self, novel_id: int | str) -> dict:
-        return {"novel_text": "第一行\n第二行", "title": NOVEL["title"]}
+        return {"novel_text": "第一行<br />第二行", "title": NOVEL["title"]}
 
     def user_bookmarks_novel(self, user_id: int | str, **kwargs) -> dict:
         return {"novels": [NOVEL]}
+
+    def novel_follow(self, **kwargs) -> dict:
+        return {"novels": [NOVEL2, OFFICIAL]}
+
+    def novel_recommended(self, **kwargs) -> dict:
+        return {"novels": [NOVEL3, OFFICIAL]}
 
 
 class BrokenAuthClient(FakePixivClient):
@@ -60,6 +94,9 @@ class PixivNovelSourceTest(unittest.IsolatedAsyncioTestCase):
         )
         await self.source.refresh()
 
+    async def test_refresh_token_rotation_is_captured(self) -> None:
+        self.assertEqual(self.source.refresh_token, "rotated-token")
+
     async def test_search_and_normalize(self) -> None:
         results = await self.source.search("星海")
         self.assertEqual(len(results), 1)
@@ -68,6 +105,7 @@ class PixivNovelSourceTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(results[0].author, "Pixiv作者")
         self.assertEqual(results[0].tags, ("星海", "测试"))
         self.assertIn("pixiv.net/novel", results[0].url)
+        self.assertNotIn("<br", results[0].description)
 
     async def test_detail_and_chapter(self) -> None:
         detail = await self.source.get_detail("pixiv:100")
@@ -78,10 +116,15 @@ class PixivNovelSourceTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(chapter.text, "第一行\n第二行")
         self.assertEqual(chapter.source, "pixiv")
 
-    async def test_bookmarks(self) -> None:
+    async def test_interest_profile_combines_sources(self) -> None:
         results = await self.source.sync_interests()
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0].title, "星海小说")
+        self.assertEqual(len(results), 3)
+        self.assertEqual(results[0].novel.title, "星海小说")
+        self.assertEqual(results[0].score, 2.0)
+        self.assertEqual(results[1].novel.title, "跟随小说")
+        self.assertEqual(results[1].score, 1.5)
+        self.assertEqual(results[2].novel.title, "推荐小说")
+        self.assertEqual(results[2].score, 0.5)
 
     async def test_missing_token_requires_auth(self) -> None:
         source = PixivNovelSource("", client_factory=FakePixivClient)

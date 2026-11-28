@@ -87,6 +87,48 @@ class CozyConfig:
     def pixiv_interest_write(self) -> bool:
         return bool(self.section("pixiv").get("interest_write", False))
 
+    @property
+    def youtube_enabled(self) -> bool:
+        return bool(self.section("youtube").get("enable", False))
+
+    @property
+    def youtube_allow_ytdlp(self) -> bool:
+        return bool(self.section("youtube").get("allow_ytdlp", True))
+
+    @property
+    def youtube_languages(self) -> list[str]:
+        values = self.section("youtube").get("languages") or ["zh-Hans", "zh", "en"]
+        if not isinstance(values, list):
+            return ["zh-Hans", "zh", "en"]
+        return [str(value) for value in values if str(value).strip()]
+
+    @property
+    def youtube_request_interval(self) -> float:
+        value = self.section("youtube").get("request_interval", 1.0)
+        try:
+            return max(0.0, float(value))
+        except (TypeError, ValueError):
+            return 1.0
+
+    def update_pixiv_refresh_token(self, token: str) -> bool:
+        """Persist a Pixiv-rotated refresh token into the AstrBot config.
+
+        Returns True when the config changed and was saved.
+        """
+        if not token:
+            return False
+        pixiv = self.raw.get("pixiv")
+        if not isinstance(pixiv, dict):
+            return False
+        if pixiv.get("refresh_token") == token:
+            return False
+        pixiv["refresh_token"] = token
+        save = getattr(self.raw, "save_config", None)
+        if callable(save):
+            save()
+            return True
+        return False
+
     def _int(self, section: str, key: str, default: int, *, minimum: int) -> int:
         value = self.section(section).get(key, default)
         try:

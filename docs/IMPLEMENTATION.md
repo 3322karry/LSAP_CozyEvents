@@ -67,9 +67,9 @@ NovelSource / VideoSource
 
 ## 后续阶段
 
-- **P1 Pixiv**：只读代码已完成（refresh token 登录、搜索、详情、正文、收藏读取、fake client 测试）；待真实 token 实测。`pixivpy3` 未提供小说收藏/关注写入接口，`interest_write` 仅预留，暂不执行写操作。
+- **P1 Pixiv**：已完成并实测（refresh token 登录、搜索、详情、正文、收藏/关注/推荐读取、兴趣画像）；真实账号 `131461718` 验证通过。`pixivpy3` 未提供小说收藏/关注写入接口，`interest_write` 仅预留，暂不执行写操作。
 - **P2 番茄**：1–2 天 spike 报告；MVP 保持本地导入，逆向源可选且默认关闭。
-- **P3 YouTube**：Data API Key、搜索、字幕、摘要；配额缓存。
+- **P3 YouTube**：官方 Data API 有配额/审批门槛，当前已完成 yt-dlp 搜索/元数据 + 字幕（`youtube-transcript-api`，失败回退 yt-dlp `json3`）；官方 API 作为未来可选。真实视频已实测。
 - **P4 Bilibili**：WBI 签名、搜索/详情/字幕；SESSDATA 可选。
 - **P5 视频关键帧**：ffmpeg 抽帧 + 多模态摘要；可选依赖。
 - **P6 游戏**：3 款 clean-room 文字游戏 + 存档。

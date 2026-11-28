@@ -2,7 +2,7 @@
 
 LSAP 系列的活动、阅读与娱乐 AstrBot 插件。
 
-> 状态：**v0.2.0**。本地小说阅读已可用；Pixiv 只读源已接入（待 refresh token 实测）；番茄、YouTube、Bilibili 与文字游戏按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 分阶段接入。
+> 状态：**v0.3.0**。本地小说、Pixiv 只读源、Pixiv 兴趣画像、YouTube 搜索/字幕已实测；番茄、Bilibili 与文字游戏按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 分阶段接入。
 
 ## 环境要求
 
@@ -53,21 +53,35 @@ AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
 | `/novel continue` | 继续上次阅读 |
 | `/novel shelf` | 查看书架 |
 | `/novel scan` | 重新扫描书库 |
-| `/cozyevents`（别名 `/cozy`） | 插件状态与书库信息 |
+| `/novel interests [数量]` | 同步 Pixiv 收藏/关注/推荐，生成兴趣画像 |
+| `/video search <关键词>` | 搜索 YouTube 视频 |
+| `/video info <ID>` | 查看视频信息 |
+| `/video watch <ID> [问题]` | 获取字幕节选并讨论 |
+| `/cozyevents`（别名 `/cozy`） | 插件状态与媒体源信息 |
 
 模式：`excerpt`（节选，默认）、`full`（全文分段）、`summary`（开头摘要）。默认值可在 WebUI 配置 `novel.output_mode`。
 
 ### Pixiv（实验）
 
 在 WebUI 插件配置中开启 `pixiv.enable` 并填写专用账号的 `refresh_token`，重载插件后即可
-把 Pixiv 搜索/正文并入 `/novel`。当前为只读：搜索、详情、正文、收藏读取；小说收藏/关注
-写入尚未实现（`pixivpy3` 未提供对应接口）。获取 token 与安全说明见
+把 Pixiv 搜索/正文并入 `/novel`。当前为只读：搜索、详情、正文、收藏/关注/推荐读取；
+`/novel interests` 会把兴趣写入本地 SQLite 并输出高频标签。小说收藏/关注写入尚未实现
+（`pixivpy3` 未提供对应接口）。获取 token 与安全说明见
 [`docs/CREDENTIALS.md`](docs/CREDENTIALS.md)。
+
+### YouTube
+
+当前使用 `yt-dlp` 搜索/元数据 + `youtube-transcript-api` 字幕；官方 Data API 有配额/审批
+门槛，暂不作为主路径。开启 `youtube.enable`（默认已启用 `youtube.allow_ytdlp`）即可。
+字幕接口失败时会自动回退到 yt-dlp 下载 `json3` 字幕。YouTube 请求同样受 AstrBot 的
+`http_proxy` 配置影响。
 
 ### LLM Tools
 
 - `novel_search(query, limit)`：搜索本地书库与已启用的 Pixiv 源
 - `novel_read(novel_id, chapter)`：读取章节节选
+- `video_search(query, limit)`：搜索 YouTube 视频
+- `video_watch(video_id, question)`：获取视频信息与字幕节选
 
 ## 目录
 
@@ -82,9 +96,10 @@ AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
 │  ├─ models.py               # 统一媒体模型
 │  ├─ storage.py              # SQLite 书架/进度
 │  └─ sources/
-│     ├─ base.py              # NovelSource 协议
+│     ├─ base.py              # NovelSource / VideoSource 协议
 │     ├─ local_novel.py       # 本地 TXT/Markdown 源
-│     └─ pixiv_novel.py       # Pixiv 只读源（pixivpy3）
+│     ├─ pixiv_novel.py       # Pixiv 只读源（pixivpy3）
+│     └─ youtube_video.py     # YouTube 搜索/元数据/字幕
 ├─ tests/                     # 单元测试 + OpenAPI 用例
 ├─ docs/IMPLEMENTATION.md     # 已确认的实施计划
 └─ docs/CREDENTIALS.md        # Pixiv / YouTube / Bilibili 凭据说明
