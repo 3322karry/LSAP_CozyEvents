@@ -4,7 +4,7 @@ short_desc: Bot 自主阅读、看视频、玩游戏并形成长期记忆。
 desc: >-
   LSAP 系列的 Bot 自主活动插件。Bot 会自己读小说、看视频、玩游戏，记录活动与长期记忆，
   并把相关记忆注入后续 LLM 上下文；支持本地/Pixiv 小说、YouTube/Bilibili 视频与三款文字游戏。
-version: 0.8.0
+version: 0.8.1
 author: LampyStar
 repo: https://github.com/3322karry/LSAP_CozyEvents
 astrbot_version: ">=4.29.4,<5"

@@ -333,6 +333,8 @@ class CozyEventsPlugin(Star):
                 yield event.plain_result(await self._autonomy_status())
             elif action == "run":
                 yield event.plain_result(await self._autonomy_cycle(force=True))
+            elif action == "target":
+                yield event.plain_result(await self._autonomy_target(args[1:]))
             else:
                 yield event.plain_result(
                     f"未知子指令：{action}\n\n{self._autonomy_help()}"
@@ -697,9 +699,28 @@ class CozyEventsPlugin(Star):
     def _autonomy_help(self) -> str:
         return (
             "Bot 自主活动：\n"
-            "  /autonomy status   查看模式、今日活动与最近记忆\n"
-            "  /autonomy run      立刻执行一次自主活动\n"
-            "配置：autonomy.mode=scheduled 时后台按间隔运行；target_umo 可指定主动消息会话。"
+            "  /autonomy status       查看模式、今日活动与最近记忆\n"
+            "  /autonomy run          立刻执行一次自主活动\n"
+            "  /autonomy target [UMO] 查看/设置主动消息目标；clear 清除\n"
+            "配置：autonomy.mode=scheduled 时后台按间隔运行。"
+        )
+
+    async def _autonomy_target(self, args: list[str]) -> str:
+        if not args:
+            target = self.config.autonomy_target_umo
+            return f"当前目标会话：{target or '未配置（只记录记忆，不主动发送）'}"
+        umo = " ".join(args).strip()
+        if umo.lower() in {"clear", "off", "none"}:
+            umo = ""
+        if umo and umo.count(":") < 2:
+            raise InvalidInput(
+                "UMO 格式应为 webchat:FriendMessage:... 或平台对应的 unified_msg_origin。"
+            )
+        self.config.update_autonomy_target(umo)
+        return (
+            f"已设置目标会话：{umo}"
+            if umo
+            else "已清除目标会话；之后只记录记忆，不主动发送。"
         )
 
     async def _autonomy_status(self) -> str:

@@ -2,7 +2,7 @@
 
 LSAP 系列的活动、阅读与娱乐 AstrBot 插件。
 
-> 状态：**v0.8.0**。这是 **Bot 自主活动**插件：Bot 自己读小说、看视频、玩游戏、形成兴趣画像并写入长期记忆，记忆会注入后续 LLM 上下文。真人指令仅作为管理/调试入口。
+> 状态：**v0.8.1**。这是 **Bot 自主活动**插件：Bot 自己读小说、看视频、玩游戏、形成兴趣画像并写入长期记忆，记忆会注入后续 LLM 上下文。真人指令仅作为管理/调试入口。
 
 ## 环境要求
 
@@ -66,6 +66,7 @@ AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
 | `/memory list|search|add|forget` | 查看/搜索/添加/遗忘 Bot 自己的记忆 |
 | `/autonomy status` | 查看 Bot 自主活动状态 |
 | `/autonomy run` | 手动触发一次 Bot 自主活动 |
+| `/autonomy target [UMO]` | 查看/设置主动消息目标会话 |
 | `/cozyevents`（别名 `/cozy`） | 插件状态与媒体源信息 |
 
 模式：`excerpt`（节选，默认）、`full`（全文分段）、`summary`（开头摘要）。默认值可在 WebUI 配置 `novel.output_mode`。

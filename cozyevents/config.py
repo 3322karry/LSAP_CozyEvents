@@ -179,6 +179,18 @@ class CozyConfig:
             return []
         return [str(value) for value in values if str(value).strip()]
 
+    def update_autonomy_target(self, umo: str) -> bool:
+        """Persist the proactive-message target UMO."""
+        autonomy = self.raw.get("autonomy")
+        if not isinstance(autonomy, dict):
+            return False
+        autonomy["target_umo"] = umo.strip()
+        save = getattr(self.raw, "save_config", None)
+        if callable(save):
+            save()
+            return True
+        return False
+
     def update_pixiv_refresh_token(self, token: str) -> bool:
         """Persist a Pixiv-rotated refresh token into the AstrBot config.
 

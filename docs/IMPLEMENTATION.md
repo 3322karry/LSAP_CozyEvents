@@ -26,7 +26,7 @@
 - Bot 身份：`autonomy.agent_id`（默认 `lsap_bot`）；阅读进度、游戏、记忆都按该身份保存。
 - 自主模式：`autonomy.mode=scheduled` 时后台按 `interval_minutes` 活动，`daily_limit` 限制每日次数。
 - 活动类型轮转：读小说 / 看视频 / 玩游戏；每次写入 `bot_activities` + `bot_memories`。
-- 主动消息：`autonomy.target_umo` 可选；留空只记录记忆，不向真人会话推送。
+- 主动消息：`autonomy.target_umo` 可选；留空只记录记忆，不向真人会话推送。运行时可用 `/autonomy target [UMO]` 查看/设置/清除，配置会持久化。
 - 上下文：`on_llm_request` 把相关 Bot 记忆注入 `extra_user_content_parts`；实测检索命中后 `last_used_at` 更新。
 - 记忆工具：`memory_add` / `memory_search` / `memory_forget`；自主工具：`autonomy_status` / `autonomy_run`。
 
