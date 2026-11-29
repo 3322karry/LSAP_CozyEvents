@@ -138,7 +138,7 @@ Bilibili 使用自研 WBI 签名（无 GPL 依赖）调用 Web API，支持搜�
 │     ├─ pixiv_novel.py       # Pixiv 只读源（pixivpy3）
 │     └─ youtube_video.py     # YouTube 搜索/元数据/字幕
 │  └─ games/                  # wumpus / hammurabi / adventure
-├─ tests/                     # 单元测试 + OpenAPI 用例
+├─ tests/                     # 单元测试（OpenAPI 用例仅开发期使用）
 ├─ docs/IMPLEMENTATION.md     # 已确认的实施计划
 └─ docs/CREDENTIALS.md        # Pixiv / YouTube / Bilibili 凭据说明
 ```
@@ -157,15 +157,9 @@ python -m unittest discover -s tests -v
 pwsh -File ..\..\scripts\check.ps1 -Project LSAP_CozyEvents
 ```
 
-## OpenAPI 自动测试
+## 开发验证
 
-主工作区提供 OpenAPI 测试脚本，会临时创建 API Key，验证插件列表/详情/重载/README/配置 schema，并通过 `/api/v1/chat` 回环测试指令：
-
-```powershell
-..\..\dev\astrbot-src\.venv\Scripts\python.exe ..\..\scripts\openapi_plugin_test.py --project LSAP_CozyEvents
-```
-
-测试用例在 [`tests/openapi_cases.yaml`](tests/openapi_cases.yaml)。
+OpenAPI 是 AstrBot 提供的 HTTP 测试接口，**仅用于主工作区的自动化验证，不是插件运行时功能，也不会随插件包发布**。测试脚本与用例在主工作区维护，插件包只包含运行时文件和用户文档。
 
 ## 开发规范
 
