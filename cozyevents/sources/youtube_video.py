@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import re
 import shutil
 import subprocess
@@ -19,6 +18,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from astrbot.api import logger
+
 from ..errors import InvalidInput, SourceUnavailable, Unsupported
 from ..models import (
     TranscriptSegment,
@@ -26,8 +27,6 @@ from ..models import (
     VideoSummary,
     VideoTranscript,
 )
-
-logger = logging.getLogger(__name__)
 
 YOUTUBE_URL = "https://www.youtube.com/watch?v={video_id}"
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,}$")

@@ -143,6 +143,36 @@ class CozyConfig:
             return 1.0
 
     @property
+    def agent_id(self) -> str:
+        value = self.section("autonomy").get("agent_id", "lsap_bot")
+        return str(value or "lsap_bot").strip() or "lsap_bot"
+
+    @property
+    def autonomy_mode(self) -> str:
+        value = str(self.section("autonomy").get("mode", "passive"))
+        return value if value in {"passive", "recommend", "scheduled"} else "passive"
+
+    @property
+    def autonomy_daily_limit(self) -> int:
+        return self._int("autonomy", "daily_limit", 3, minimum=0)
+
+    @property
+    def autonomy_interval_minutes(self) -> int:
+        return self._int("autonomy", "interval_minutes", 120, minimum=1)
+
+    @property
+    def autonomy_target_umo(self) -> str:
+        return str(self.section("autonomy").get("target_umo", "") or "").strip()
+
+    @property
+    def autonomy_video_query(self) -> str:
+        return str(self.section("autonomy").get("video_query", "AstrBot") or "AstrBot")
+
+    @property
+    def memory_inject_limit(self) -> int:
+        return self._int("memory", "inject_limit", 6, minimum=1)
+
+    @property
     def games_enabled(self) -> list[str]:
         values = self.section("games").get("enabled") or []
         if not isinstance(values, list):

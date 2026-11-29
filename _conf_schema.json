@@ -183,10 +183,37 @@
       }
     }
   },
+  "memory": {
+    "type": "object",
+    "description": "Bot 自身记忆与上下文注入",
+    "items": {
+      "inject_limit": {
+        "type": "int",
+        "description": "每轮 LLM 请求注入的相关记忆条数",
+        "default": 6,
+        "slider": {"min": 1, "max": 20, "step": 1}
+      }
+    }
+  },
   "autonomy": {
     "type": "object",
-    "description": "主动行为（可配置）",
+    "description": "Bot 自主活动（不是真人通过 bot 操作）",
     "items": {
+      "agent_id": {
+        "type": "string",
+        "description": "Bot 自身记忆/进度/游戏使用的稳定身份 ID",
+        "default": "lsap_bot"
+      },
+      "target_umo": {
+        "type": "string",
+        "description": "主动活动消息发送到的会话 UMO；留空则只记录记忆不主动发消息",
+        "default": ""
+      },
+      "video_query": {
+        "type": "string",
+        "description": "自主看视频时使用的搜索词",
+        "default": "AstrBot"
+      },
       "mode": {
         "type": "string",
         "description": "自主模式",

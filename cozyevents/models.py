@@ -115,3 +115,30 @@ class VideoTranscript:
     @property
     def text(self) -> str:
         return "\n".join(segment.text for segment in self.segments if segment.text)
+
+
+@dataclass(slots=True)
+class MemoryItem:
+    """A bot-owned memory entry."""
+
+    id: str
+    agent_id: str
+    kind: str
+    content: str
+    source: str = ""
+    importance: int = 3
+    created_at: str = ""
+    last_used_at: str = ""
+
+
+@dataclass(slots=True)
+class ActivityItem:
+    """A structured record of something the bot did."""
+
+    id: str
+    agent_id: str
+    activity_type: str
+    ref_id: str = ""
+    title: str = ""
+    summary: str = ""
+    created_at: str = ""

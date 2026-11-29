@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import re
 import time
+import uuid
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,7 +13,14 @@ from typing import Any
 
 import aiosqlite
 
-from .models import ChapterRef, InterestItem, NovelDetail, NovelSummary
+from .models import (
+    ActivityItem,
+    ChapterRef,
+    InterestItem,
+    MemoryItem,
+    NovelDetail,
+    NovelSummary,
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS novels (
@@ -72,6 +81,33 @@ CREATE TABLE IF NOT EXISTS game_active (
     game TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS bot_memories (
+    id TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    content TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    importance INTEGER NOT NULL DEFAULT 3,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS ix_bot_memories_agent_created
+    ON bot_memories (agent_id, created_at);
+
+CREATE TABLE IF NOT EXISTS bot_activities (
+    id TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL,
+    activity_type TEXT NOT NULL,
+    ref_id TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ix_bot_activities_agent_created
+    ON bot_activities (agent_id, created_at);
 """
 
 
@@ -380,6 +416,210 @@ class Storage:
     async def clear_active_game(self, user_id: str) -> None:
         await self.db.execute("DELETE FROM game_active WHERE user_id = ?", (user_id,))
         await self.db.commit()
+
+    async def add_memory(
+        self,
+        agent_id: str,
+        content: str,
+        *,
+        kind: str = "fact",
+        source: str = "",
+        importance: int = 3,
+    ) -> MemoryItem:
+        now = datetime.now(timezone.utc).isoformat()
+        memory = MemoryItem(
+            id=uuid.uuid4().hex,
+            agent_id=agent_id,
+            kind=kind,
+            content=content.strip(),
+            source=source,
+            importance=max(1, min(int(importance), 5)),
+            created_at=now,
+        )
+        await self.db.execute(
+            """
+            INSERT INTO bot_memories
+                (id, agent_id, kind, content, source, importance, created_at, last_used_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, '')
+            """,
+            (
+                memory.id,
+                memory.agent_id,
+                memory.kind,
+                memory.content,
+                memory.source,
+                memory.importance,
+                memory.created_at,
+            ),
+        )
+        await self.db.commit()
+        return memory
+
+    async def list_memories(self, agent_id: str, limit: int = 20) -> list[MemoryItem]:
+        cursor = await self.db.execute(
+            """
+            SELECT id, agent_id, kind, content, source, importance, created_at, last_used_at
+            FROM bot_memories WHERE agent_id = ?
+            ORDER BY created_at DESC LIMIT ?
+            """,
+            (agent_id, limit),
+        )
+        return [self._memory_from_row(row) for row in await cursor.fetchall()]
+
+    async def search_memories(
+        self, agent_id: str, query: str, limit: int = 6
+    ) -> list[MemoryItem]:
+        parts = [
+            part
+            for part in re.split(r"[\s,，。.!！?？、;；:：]+", query)
+            if len(part) >= 2
+        ]
+        tokens: list[str] = []
+        for part in parts:
+            if len(part) <= 8:
+                tokens.append(part)
+            for size in (2, 3):
+                for index in range(max(0, len(part) - size + 1)):
+                    token = part[index : index + size]
+                    if token not in tokens:
+                        tokens.append(token)
+        tokens = tokens[:12]
+        if not tokens:
+            return await self.list_memories(agent_id, limit)
+        where = " OR ".join("content LIKE ?" for _ in tokens)
+        params: list[Any] = [agent_id, *(f"%{token}%" for token in tokens)]
+        cursor = await self.db.execute(
+            f"""
+            SELECT id, agent_id, kind, content, source, importance, created_at, last_used_at
+            FROM bot_memories WHERE agent_id = ? AND ({where})
+            ORDER BY importance DESC, created_at DESC LIMIT 50
+            """,
+            tuple(params),
+        )
+        scored: list[tuple[int, MemoryItem]] = []
+        for row in await cursor.fetchall():
+            item = self._memory_from_row(row)
+            score = sum(1 for token in tokens if token in item.content)
+            scored.append((score, item))
+        scored.sort(
+            key=lambda pair: (-pair[0], -pair[1].importance, pair[1].created_at)
+        )
+        return [item for _, item in scored[:limit]]
+
+    async def touch_memories(self, memory_ids: list[str]) -> None:
+        if not memory_ids:
+            return
+        now = datetime.now(timezone.utc).isoformat()
+        await self.db.executemany(
+            "UPDATE bot_memories SET last_used_at = ? WHERE id = ?",
+            [(now, memory_id) for memory_id in memory_ids],
+        )
+        await self.db.commit()
+
+    async def delete_memory(self, agent_id: str, memory_id: str) -> bool:
+        cursor = await self.db.execute(
+            "DELETE FROM bot_memories WHERE agent_id = ? AND id = ?",
+            (agent_id, memory_id),
+        )
+        await self.db.commit()
+        return cursor.rowcount > 0
+
+    async def count_memories(self, agent_id: str) -> int:
+        cursor = await self.db.execute(
+            "SELECT COUNT(*) AS n FROM bot_memories WHERE agent_id = ?", (agent_id,)
+        )
+        row = await cursor.fetchone()
+        return int(row["n"]) if row else 0
+
+    async def add_activity(
+        self,
+        agent_id: str,
+        activity_type: str,
+        *,
+        ref_id: str = "",
+        title: str = "",
+        summary: str = "",
+    ) -> ActivityItem:
+        now = datetime.now(timezone.utc).isoformat()
+        activity = ActivityItem(
+            id=uuid.uuid4().hex,
+            agent_id=agent_id,
+            activity_type=activity_type,
+            ref_id=ref_id,
+            title=title,
+            summary=summary,
+            created_at=now,
+        )
+        await self.db.execute(
+            """
+            INSERT INTO bot_activities
+                (id, agent_id, activity_type, ref_id, title, summary, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                activity.id,
+                activity.agent_id,
+                activity.activity_type,
+                activity.ref_id,
+                activity.title,
+                activity.summary,
+                activity.created_at,
+            ),
+        )
+        await self.db.commit()
+        return activity
+
+    async def recent_activities(
+        self, agent_id: str, limit: int = 10
+    ) -> list[ActivityItem]:
+        cursor = await self.db.execute(
+            """
+            SELECT id, agent_id, activity_type, ref_id, title, summary, created_at
+            FROM bot_activities WHERE agent_id = ?
+            ORDER BY created_at DESC LIMIT ?
+            """,
+            (agent_id, limit),
+        )
+        return [self._activity_from_row(row) for row in await cursor.fetchall()]
+
+    async def count_activities_today(self, agent_id: str) -> int:
+        start = datetime.now(timezone.utc).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        cursor = await self.db.execute(
+            """
+            SELECT COUNT(*) AS n FROM bot_activities
+            WHERE agent_id = ? AND created_at >= ?
+            """,
+            (agent_id, start.isoformat()),
+        )
+        row = await cursor.fetchone()
+        return int(row["n"]) if row else 0
+
+    @staticmethod
+    def _memory_from_row(row: aiosqlite.Row) -> MemoryItem:
+        return MemoryItem(
+            id=row["id"],
+            agent_id=row["agent_id"],
+            kind=row["kind"],
+            content=row["content"],
+            source=row["source"],
+            importance=int(row["importance"]),
+            created_at=row["created_at"],
+            last_used_at=row["last_used_at"],
+        )
+
+    @staticmethod
+    def _activity_from_row(row: aiosqlite.Row) -> ActivityItem:
+        return ActivityItem(
+            id=row["id"],
+            agent_id=row["agent_id"],
+            activity_type=row["activity_type"],
+            ref_id=row["ref_id"],
+            title=row["title"],
+            summary=row["summary"],
+            created_at=row["created_at"],
+        )
 
     @staticmethod
     def _summary_from_row(row: aiosqlite.Row) -> NovelSummary:

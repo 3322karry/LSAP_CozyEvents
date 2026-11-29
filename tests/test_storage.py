@@ -98,6 +98,31 @@ class StorageTest(unittest.IsolatedAsyncioTestCase):
         await self.storage.set_cache("expired", {"value": 2}, ttl_seconds=-1)
         self.assertIsNone(await self.storage.get_cache("expired"))
 
+    async def test_bot_memory_and_activity(self) -> None:
+        memory = await self.storage.add_memory(
+            "lsap_bot",
+            "今天读完了《星尘邮差》第三章",
+            kind="reading",
+            source="local:test",
+        )
+        self.assertTrue(memory.id)
+        self.assertEqual(await self.storage.count_memories("lsap_bot"), 1)
+        found = await self.storage.search_memories("lsap_bot", "星尘邮差")
+        self.assertEqual(len(found), 1)
+        found = await self.storage.search_memories("lsap_bot", "你还记得星尘邮差吗？")
+        self.assertEqual(len(found), 1)
+        await self.storage.touch_memories([memory.id])
+        self.assertTrue(await self.storage.delete_memory("lsap_bot", memory.id))
+        self.assertEqual(await self.storage.count_memories("lsap_bot"), 0)
+
+        activity = await self.storage.add_activity(
+            "lsap_bot", "novel", ref_id="local:test", title="星尘邮差"
+        )
+        self.assertTrue(activity.id)
+        self.assertEqual(await self.storage.count_activities_today("lsap_bot"), 1)
+        recent = await self.storage.recent_activities("lsap_bot")
+        self.assertEqual(recent[0].title, "星尘邮差")
+
     async def test_game_save_and_active(self) -> None:
         await self.storage.save_game("u", "wumpus", {"room": 3, "alive": True})
         self.assertEqual(

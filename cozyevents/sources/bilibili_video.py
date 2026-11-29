@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import logging
 import re
 import shutil
 import subprocess
@@ -23,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from astrbot.api import logger
 
 from ..errors import (
     AuthRequired,
@@ -32,8 +32,6 @@ from ..errors import (
     Unsupported,
 )
 from ..models import TranscriptSegment, VideoDetail, VideoSummary, VideoTranscript
-
-logger = logging.getLogger(__name__)
 
 BILIBILI_URL = "https://www.bilibili.com/video/{bvid}"
 MIXIN_KEY_ENC_TAB = [

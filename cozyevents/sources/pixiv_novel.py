@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import html
-import logging
 import re
 from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
+
+from astrbot.api import logger
 
 from ..errors import (
     AuthRequired,
@@ -29,8 +30,6 @@ from ..models import (
     NovelDetail,
     NovelSummary,
 )
-
-logger = logging.getLogger(__name__)
 
 PIXIV_URL = "https://www.pixiv.net/novel/show.php?id={novel_id}"
 CACHE_TTL_SECONDS = 6 * 60 * 60

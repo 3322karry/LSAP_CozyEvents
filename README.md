@@ -2,7 +2,7 @@
 
 LSAP 系列的活动、阅读与娱乐 AstrBot 插件。
 
-> 状态：**v0.7.0**。本地小说、Pixiv 只读源/兴趣画像、R18 可选过滤、YouTube 搜索/字幕、Bilibili 搜索/详情/关键帧、多模态视频分析、三款文字游戏已实测；番茄与 YouTube 下载 Cookie 按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 继续。
+> 状态：**v0.8.0**。这是 **Bot 自主活动**插件：Bot 自己读小说、看视频、玩游戏、形成兴趣画像并写入长期记忆，记忆会注入后续 LLM 上下文。真人指令仅作为管理/调试入口。
 
 ## 环境要求
 
@@ -63,6 +63,9 @@ AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
 | `/game start <名称>` | 开始游戏（wumpus / hammurabi / adventure） |
 | `/game <动作>` | 执行游戏动作 |
 | `/game quit` | 退出当前游戏 |
+| `/memory list|search|add|forget` | 查看/搜索/添加/遗忘 Bot 自己的记忆 |
+| `/autonomy status` | 查看 Bot 自主活动状态 |
+| `/autonomy run` | 手动触发一次 Bot 自主活动 |
 | `/cozyevents`（别名 `/cozy`） | 插件状态与媒体源信息 |
 
 模式：`excerpt`（节选，默认）、`full`（全文分段）、`summary`（开头摘要）。默认值可在 WebUI 配置 `novel.output_mode`。
@@ -81,6 +84,17 @@ R18 / R18G 为**可选配置**，默认关闭：
 - `pixiv.allow_r18g: true` 才会显示 R-18G 作品
 - 过滤在本地缓存上执行；切换开关不需要重新请求 Pixiv
 - 官方公告和 `pixiv事務局` 始终过滤
+
+### Bot 自主活动与记忆
+
+插件不是“真人通过 bot 点播”，而是让 Bot 自己活动：
+
+- `autonomy.agent_id`：Bot 自身身份，阅读进度、游戏、记忆都按它保存
+- `autonomy.mode: scheduled`：后台按间隔自主读小说/看视频/玩游戏
+- `autonomy.target_umo`：可选，把 Bot 的活动消息主动发到指定会话；留空则只记录记忆
+- 每次活动写入 `bot_activities` 和 `bot_memories`
+- `on_llm_request` 会把相关 Bot 记忆注入 `extra_user_content_parts`，影响后续对话
+- LLM Tools：`memory_add`、`memory_search`、`memory_forget`、`autonomy_status`、`autonomy_run`
 
 ### 游戏
 
@@ -122,6 +136,8 @@ Bilibili 使用自研 WBI 签名（无 GPL 依赖）调用 Web API，支持搜�
 - `video_frames(video_id, count)`：抽取关键帧并发送图片
 - `video_analyze(video_id, question)`：关键帧 + 字幕多模态分析
 - `game_start(game)` / `game_status()` / `game_action(action)` / `game_quit()`：文字游戏
+- `memory_add(content, kind, importance)` / `memory_search(query, limit)` / `memory_forget(memory_id)`：Bot 自身记忆
+- `autonomy_status()` / `autonomy_run()`：Bot 自主活动
 
 ## 目录
 

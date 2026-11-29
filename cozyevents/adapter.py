@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Iterable
 from typing import Any
+
+from astrbot.api import logger
 
 from .errors import NotFound, Unsupported
 from .models import (
@@ -16,8 +17,6 @@ from .models import (
     VideoTranscript,
 )
 from .storage import Storage
-
-logger = logging.getLogger(__name__)
 
 
 class MediaAdapter:

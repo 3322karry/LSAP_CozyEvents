@@ -3,7 +3,7 @@ commands:
   - message: "/cozyevents"
     expect_contains:
       - "LSAP_CozyEvents"
-      - "0.7.0"
+      - "0.8.0"
       - "本地书库"
   - message: "/cozy"
     expect_contains:

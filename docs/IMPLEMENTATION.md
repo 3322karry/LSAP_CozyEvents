@@ -19,6 +19,17 @@
 | 小说输出 | 按用户/源可配置（摘要/节选/全文） |
 | 测试 | 自动测试每次跑真实公开内容；CI 保留 mock 门禁 |
 
+## Bot 自主活动（2026-11-29 修正）
+
+插件目标是让 Bot 自己活动，不是让真人通过 Bot 点播。真人指令只作为管理和调试入口。
+
+- Bot 身份：`autonomy.agent_id`（默认 `lsap_bot`）；阅读进度、游戏、记忆都按该身份保存。
+- 自主模式：`autonomy.mode=scheduled` 时后台按 `interval_minutes` 活动，`daily_limit` 限制每日次数。
+- 活动类型轮转：读小说 / 看视频 / 玩游戏；每次写入 `bot_activities` + `bot_memories`。
+- 主动消息：`autonomy.target_umo` 可选；留空只记录记忆，不向真人会话推送。
+- 上下文：`on_llm_request` 把相关 Bot 记忆注入 `extra_user_content_parts`；实测检索命中后 `last_used_at` 更新。
+- 记忆工具：`memory_add` / `memory_search` / `memory_forget`；自主工具：`autonomy_status` / `autonomy_run`。
+
 ## 架构
 
 ```text

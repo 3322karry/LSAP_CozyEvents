@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.8.0] - 2026-11-29
+
+### Added
+
+- Bot 自身身份 `autonomy.agent_id`；阅读进度、游戏、记忆按 Bot 身份保存。
+- `bot_memories` / `bot_activities` 数据库表；记忆支持添加/搜索/遗忘/注入。
+- `on_llm_request` 钩子把相关 Bot 记忆注入 `extra_user_content_parts`。实测记忆 `last_used_at` 已更新。
+- `/memory list|search|add|forget` 与 `/autonomy status|run`。
+- 自主活动调度：`autonomy.mode=scheduled` 时按间隔读小说/看视频/玩游戏；`target_umo` 可选主动发送。
+- LLM Tools：`memory_add`、`memory_search`、`memory_forget`、`autonomy_status`、`autonomy_run`。
+- 自动记录阅读/视频/游戏活动到记忆与活动表。
+
+### Changed
+
+- 插件定位修正为 **Bot 自主活动**，真人指令作为管理/调试入口。
+- 日志记录器统一为 `from astrbot.api import logger`，移除内置 `logging`。
+- 版本从 0.7.0 升至 0.8.0。
+
 ## [0.7.0] - 2026-11-29
 
 ### Added
