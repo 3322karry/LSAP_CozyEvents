@@ -71,7 +71,7 @@ NovelSource / VideoSource
 - **P2 番茄**：1–2 天 spike 报告；MVP 保持本地导入，逆向源可选且默认关闭。
 - **P3 YouTube**：官方 Data API 有配额/审批门槛，当前已完成 yt-dlp 搜索/元数据 + 字幕（`youtube-transcript-api`，失败回退 yt-dlp `json3`）；官方 API 作为未来可选。真实视频已实测。
 - **P4 Bilibili**：自研 WBI 签名、搜索/详情已完成并实测；字幕接口已实现，需有效 SESSDATA/bili_jct 且视频有字幕。当前开发实例 Cookie 已过期，公开搜索/详情可用。
-- **P5 视频关键帧**：ffmpeg 抽帧 + 多模态摘要；可选依赖。
+- **P5 视频关键帧**：已完成 Bilibili 公开视频抽帧 + 多模态分析（`/video frames`、`/video analyze`）；YouTube 抽帧已实现但下载触发 bot 校验，需要 cookies/官方 API。
 - **P6 游戏**：已完成 3 款 clean-room 文字游戏（Wumpus、Hammurabi、遗迹探险）+ SQLite 存档 + `/game` 指令 + `game_action` 工具，真实聊天实测通过。
 - **P7 发布**：限速、错误处理、文档、CI、0.2.x。
 

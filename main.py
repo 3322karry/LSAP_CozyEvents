@@ -48,6 +48,8 @@ HELP_TEXT = f"""LSAP_CozyEvents v{PLUGIN_VERSION}
   /video search <关键词>       搜索视频
   /video info <ID>             查看视频信息
   /video watch <ID> [问题]     获取字幕并讨论
+  /video frames <ID> [数量]    抽取关键帧
+  /video analyze <ID> [问题]   关键帧 + 字幕多模态分析
 
 游戏：
   /game list                   游戏列表
@@ -218,6 +220,13 @@ class CozyEventsPlugin(Star):
                 yield event.plain_result(await self._video_info(args[1:]))
             elif action == "watch":
                 yield event.plain_result(await self._video_watch(args[1:]))
+            elif action == "frames":
+                text, paths = await self._video_frames(args[1:])
+                yield event.plain_result(text)
+                for path in paths:
+                    yield event.image_result(path)
+            elif action == "analyze":
+                yield event.plain_result(await self._video_analyze(event, args[1:]))
             else:
                 yield event.plain_result(f"未知子指令：{action}\n\n{HELP_TEXT}")
         except CozyError as exc:
@@ -474,6 +483,53 @@ class CozyEventsPlugin(Star):
             max_chars=self.config.excerpt_chars * 2,
             question=" ".join(args[1:]).strip(),
         )
+
+    async def _video_frames(self, args: list[str]) -> tuple[str, list[str]]:
+        if not args:
+            raise InvalidInput("用法：/video frames <ID> [数量]")
+        count = 4
+        if len(args) > 1:
+            try:
+                count = max(1, min(int(args[1]), 6))
+            except ValueError as exc:
+                raise InvalidInput("关键帧数量必须是数字，1-6。") from exc
+        detail = await self.adapter.get_video(args[0])
+        paths = await self.adapter.get_keyframes(args[0], count)
+        return (
+            f"《{detail.title}》关键帧：{len(paths)} 张（前 3 分钟内均匀抽取）",
+            paths,
+        )
+
+    async def _video_analyze(self, event: AstrMessageEvent, args: list[str]) -> str:
+        if not args:
+            raise InvalidInput("用法：/video analyze <ID> [问题]")
+        video_id = args[0]
+        question = (
+            " ".join(args[1:]).strip() or "请总结这个视频的内容，并指出关键画面。"
+        )
+        detail = await self.adapter.get_video(video_id)
+        frames = await self.adapter.get_keyframes(video_id, 4)
+        transcript_text = ""
+        try:
+            transcript = await self.adapter.get_transcript(video_id)
+            transcript_text = transcript.text[:4000]
+        except CozyError:
+            transcript_text = "（字幕不可用，仅根据关键帧分析）"
+        provider = await self.context.get_using_provider_async(event.unified_msg_origin)
+        if provider is None:
+            raise InvalidInput("没有可用的对话模型提供商。")
+        prompt = (
+            "请作为视频内容分析助手，结合关键帧和字幕回答问题。\n"
+            f"视频：{detail.title}\n"
+            f"频道：{detail.channel}\n"
+            f"问题：{question}\n\n"
+            f"字幕节选：\n{transcript_text}"
+        )
+        response = await provider.text_chat(prompt=prompt, image_urls=frames)
+        text = str(getattr(response, "completion_text", "") or "").strip()
+        if not text:
+            raise InvalidInput("模型没有返回分析结果。")
+        return text
 
     async def _novel_search(self, args: list[str]) -> str:
         query = " ".join(args).strip()

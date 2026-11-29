@@ -2,7 +2,7 @@
 
 LSAP 系列的活动、阅读与娱乐 AstrBot 插件。
 
-> 状态：**v0.5.0**。本地小说、Pixiv 只读源/兴趣画像、R18 可选过滤、YouTube 搜索/字幕、Bilibili 搜索/详情、三款文字游戏已实测；字幕/关键帧与番茄按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 继续。
+> 状态：**v0.6.0**。本地小说、Pixiv 只读源/兴趣画像、R18 可选过滤、YouTube 搜索/字幕、Bilibili 搜索/详情/关键帧、多模态视频分析、三款文字游戏已实测；番茄与 YouTube 下载 Cookie 按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 继续。
 
 ## 环境要求
 
@@ -57,6 +57,8 @@ AstrBot/data/plugin_data/astrbot_plugin_lsap_cozyevents/library/
 | `/video search <关键词>` | 搜索 YouTube 视频 |
 | `/video info <ID>` | 查看视频信息 |
 | `/video watch <ID> [问题]` | 获取字幕节选并讨论 |
+| `/video frames <ID> [数量]` | 抽取关键帧并发送图片 |
+| `/video analyze <ID> [问题]` | 关键帧 + 字幕多模态分析 |
 | `/game list` | 游戏列表 |
 | `/game start <名称>` | 开始游戏（wumpus / hammurabi / adventure） |
 | `/game <动作>` | 执行游戏动作 |
@@ -99,9 +101,16 @@ R18 / R18G 为**可选配置**，默认关闭：
 
 ### Bilibili
 
-Bilibili 使用自研 WBI 签名（无 GPL 依赖）调用 Web API，支持搜索/详情；字幕需要
+Bilibili 使用自研 WBI 签名（无 GPL 依赖）调用 Web API，支持搜索/详情/关键帧；字幕需要
 `SESSDATA`/`bili_jct` 且视频本身有字幕。当前开发实例的 Cookie 已过期，公开搜索/详情
 仍可用；更新 Cookie 后才能尝试字幕。配置项：`bilibili.enable`、`sessdata`、`bili_jct`。
+
+### 多模态视频
+
+- `/video frames <ID> [数量]`：下载前 3 分钟低清片段，用 ffmpeg 均匀抽取关键帧并发送图片
+- `/video analyze <ID> [问题]`：把关键帧 + 字幕交给当前对话模型做多模态总结/问答
+- Bilibili 公开视频已实测可用；YouTube 下载会触发 `Sign in to confirm you're not a bot`，
+  需要后续配置 YouTube cookies 或使用官方 API 才能抽帧
 
 ### LLM Tools
 

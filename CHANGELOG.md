@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.6.0] - 2026-11-29
+
+### Added
+
+- `/video frames <ID> [数量]`：yt-dlp 下载前 3 分钟低清片段，ffmpeg 抽帧并发送图片。
+- `/video analyze <ID> [问题]`：关键帧 + 字幕交给当前对话模型做多模态总结/问答。
+- Bilibili 关键帧：公开视频下载/抽帧实测通过。
+- YouTube 关键帧：实现完成，但下载触发 YouTube bot 校验，需后续配置 cookies。
+- 多模态实测：Bilibili 视频 3 张关键帧成功分析出教程步骤。
+
+### Changed
+
+- 版本从 0.5.0 升至 0.6.0。
+
+### Known limitations
+
+- YouTube 抽帧需要 cookies/官方 API；当前会提示 `Sign in to confirm you're not a bot`。
+- Bilibili 字幕仍依赖新鲜 Cookie。
+- 番茄尚未实现。
+
 ## [0.5.0] - 2026-11-29
 
 ### Added

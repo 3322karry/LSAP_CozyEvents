@@ -12,10 +12,14 @@ import asyncio
 import hashlib
 import logging
 import re
+import shutil
+import subprocess
+import tempfile
 import time
 import urllib.parse
 from collections.abc import Callable
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -301,6 +305,99 @@ class BilibiliVideoSource:
             is_generated=str(subtitle.get("lan") or "").startswith("ai-"),
             segments=segments,
         )
+
+    async def get_keyframes(
+        self, video_id: str, count: int = 4, max_seconds: int = 180
+    ) -> list[str]:
+        """Download a short low-res segment and extract evenly spaced frames."""
+        bvid = self._bvid(video_id)
+        detail = await self.get_detail(video_id)
+        duration = detail.duration or max_seconds
+        end = max(5, min(int(max_seconds), int(duration)))
+        count = max(1, min(int(count), 6))
+        from ..paths import get_plugin_data_dir
+
+        frames_dir = get_plugin_data_dir() / "frames" / f"bilibili_{bvid}"
+        if frames_dir.exists():
+            shutil.rmtree(frames_dir, ignore_errors=True)
+        frames_dir.mkdir(parents=True, exist_ok=True)
+        paths = await asyncio.to_thread(
+            self._download_and_extract, bvid, end, count, frames_dir
+        )
+        return [str(path) for path in paths]
+
+    def _download_and_extract(
+        self, bvid: str, end: int, count: int, frames_dir: Path
+    ) -> list[Path]:
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise Unsupported("未找到 ffmpeg，无法抽取关键帧。")
+        try:
+            import yt_dlp
+        except ImportError as exc:  # pragma: no cover
+            raise Unsupported("关键帧需要 yt-dlp。") from exc
+        with tempfile.TemporaryDirectory(prefix="cozy-bili-frames-") as temp_dir:
+            options = {
+                "quiet": True,
+                "no_warnings": True,
+                "format": "bv*[height<=480]+ba/b[height<=480]/b",
+                "merge_output_format": "mp4",
+                "outtmpl": str(Path(temp_dir) / "%(id)s.%(ext)s"),
+                "download_ranges": lambda info, ydl: [
+                    {"start_time": 0, "end_time": end}
+                ],
+            }
+            try:
+                with yt_dlp.YoutubeDL(options) as ydl:
+                    ydl.extract_info(BILIBILI_URL.format(bvid=bvid), download=True)
+            except Exception as exc:  # noqa: BLE001
+                raise SourceUnavailable(f"Bilibili 视频片段下载失败：{exc}") from exc
+            candidates = [
+                path
+                for path in Path(temp_dir).glob("*")
+                if path.suffix.lower() in {".mp4", ".webm", ".mkv"}
+            ]
+            if not candidates:
+                raise SourceUnavailable("yt-dlp 没有下载到 Bilibili 视频文件。")
+            video = max(candidates, key=lambda path: path.stat().st_size)
+            times = [end * (index + 1) / (count + 1) for index in range(count)]
+            paths: list[Path] = []
+            for index, timestamp in enumerate(times):
+                target = frames_dir / f"frame_{index + 1:02d}.jpg"
+                command = [
+                    ffmpeg,
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-ss",
+                    f"{timestamp:.2f}",
+                    "-i",
+                    str(video),
+                    "-frames:v",
+                    "1",
+                    "-q:v",
+                    "2",
+                    str(target),
+                ]
+                result = subprocess.run(
+                    command,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                    check=False,
+                )
+                if result.returncode != 0 or not target.exists():
+                    logger.warning(
+                        "Bilibili frame extraction failed at %.2fs: %s",
+                        timestamp,
+                        result.stderr[-300:],
+                    )
+                    continue
+                paths.append(target)
+            if not paths:
+                raise SourceUnavailable("没有成功抽取任何 Bilibili 关键帧。")
+            return paths
 
     async def _ensure_wbi(self, client: Any) -> tuple[str, str]:
         if self._wbi_keys and self._wbi_expires > time.time():

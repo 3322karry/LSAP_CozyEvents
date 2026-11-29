@@ -6,7 +6,7 @@ import logging
 from collections.abc import Iterable
 from typing import Any
 
-from .errors import NotFound
+from .errors import NotFound, Unsupported
 from .models import (
     ChapterContent,
     NovelDetail,
@@ -128,6 +128,15 @@ class MediaAdapter:
         if source is None:
             raise NotFound(f"未知视频源：{video_id}")
         return await source.get_transcript(video_id)
+
+    async def get_keyframes(self, video_id: str, count: int = 4) -> list[str]:
+        source = self.video_source_for(video_id)
+        if source is None:
+            raise NotFound(f"未知视频源：{video_id}")
+        extractor = getattr(source, "get_keyframes", None)
+        if not callable(extractor):
+            raise Unsupported(f"{source.display_name} 暂不支持关键帧。")
+        return await extractor(video_id, count)
 
     async def list_shelf(self, limit: int = 50) -> list[NovelSummary]:
         return await self.storage.list_novels(limit)
