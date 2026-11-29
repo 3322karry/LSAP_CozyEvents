@@ -281,6 +281,36 @@ class CozyEventsPlugin(Star):
         except CozyError as exc:
             yield event.plain_result(f"❌ {exc}")
 
+    @filter.llm_tool(name="game_start")
+    async def game_start_tool(self, event: AstrMessageEvent, game: str):
+        """开始一个文字游戏。
+
+        Args:
+            game(string): 游戏名，可选 wumpus、hammurabi、adventure。
+        """
+        try:
+            yield event.plain_result(
+                await self._game_start([game], self._user_id(event))
+            )
+        except CozyError as exc:
+            yield event.plain_result(f"❌ {exc}")
+
+    @filter.llm_tool(name="game_status")
+    async def game_status_tool(self, event: AstrMessageEvent):
+        """查看当前文字游戏状态。"""
+        try:
+            yield event.plain_result(await self._game_status(self._user_id(event)))
+        except CozyError as exc:
+            yield event.plain_result(f"❌ {exc}")
+
+    @filter.llm_tool(name="game_quit")
+    async def game_quit_tool(self, event: AstrMessageEvent):
+        """退出当前文字游戏。"""
+        try:
+            yield event.plain_result(await self._game_quit(self._user_id(event)))
+        except CozyError as exc:
+            yield event.plain_result(f"❌ {exc}")
+
     @filter.llm_tool(name="novel_search")
     async def novel_search_tool(
         self, event: AstrMessageEvent, query: str, limit: int = 5
@@ -336,11 +366,25 @@ class CozyEventsPlugin(Star):
         except (CozyError, ValueError) as exc:
             yield event.plain_result(f"❌ {exc}")
 
+    @filter.llm_tool(name="novel_interests")
+    async def novel_interests_tool(self, event: AstrMessageEvent, limit: int = 20):
+        """同步 Pixiv 兴趣画像并返回高频标签与书目。
+
+        Args:
+            limit(number): 返回/同步数量，1-100，默认 20。
+        """
+        try:
+            yield event.plain_result(
+                await self._novel_interests([str(max(1, min(int(limit), 100)))])
+            )
+        except (CozyError, ValueError) as exc:
+            yield event.plain_result(f"❌ {exc}")
+
     @filter.llm_tool(name="video_search")
     async def video_search_tool(
         self, event: AstrMessageEvent, query: str, limit: int = 5
     ):
-        """搜索 YouTube 视频。
+        """搜索 YouTube / Bilibili 视频。
 
         Args:
             query(string): 搜索关键词。
@@ -364,7 +408,7 @@ class CozyEventsPlugin(Star):
         video_id: str,
         question: str = "",
     ):
-        """获取 YouTube 视频信息与字幕节选，以便总结或回答用户问题。
+        """获取 YouTube / Bilibili 视频信息与字幕节选，以便总结或回答用户问题。
 
         Args:
             video_id(string): 视频 ID，来自 video_search 的结果。
@@ -383,6 +427,47 @@ class CozyEventsPlugin(Star):
                 question=question.strip(),
             )
             yield event.plain_result(text)
+        except (CozyError, ValueError) as exc:
+            yield event.plain_result(f"❌ {exc}")
+
+    @filter.llm_tool(name="video_frames")
+    async def video_frames_tool(
+        self, event: AstrMessageEvent, video_id: str, count: int = 4
+    ):
+        """抽取视频关键帧并发送图片。
+
+        Args:
+            video_id(string): 视频 ID，来自 video_search 的结果。
+            count(number): 关键帧数量，1-6，默认 4。
+        """
+        try:
+            text, paths = await self._video_frames(
+                [video_id, str(max(1, min(int(count), 6)))]
+            )
+            yield event.plain_result(text)
+            for path in paths:
+                yield event.image_result(path)
+        except (CozyError, ValueError) as exc:
+            yield event.plain_result(f"❌ {exc}")
+
+    @filter.llm_tool(name="video_analyze")
+    async def video_analyze_tool(
+        self,
+        event: AstrMessageEvent,
+        video_id: str,
+        question: str = "",
+    ):
+        """结合关键帧与字幕进行多模态视频分析。
+
+        Args:
+            video_id(string): 视频 ID，来自 video_search 的结果。
+            question(string): 想了解的问题，可为空。
+        """
+        try:
+            args = [video_id]
+            if question.strip():
+                args.append(question.strip())
+            yield event.plain_result(await self._video_analyze(event, args))
         except (CozyError, ValueError) as exc:
             yield event.plain_result(f"❌ {exc}")
 

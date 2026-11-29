@@ -2,7 +2,7 @@
 
 LSAP 系列的活动、阅读与娱乐 AstrBot 插件。
 
-> 状态：**v0.6.0**。本地小说、Pixiv 只读源/兴趣画像、R18 可选过滤、YouTube 搜索/字幕、Bilibili 搜索/详情/关键帧、多模态视频分析、三款文字游戏已实测；番茄与 YouTube 下载 Cookie 按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 继续。
+> 状态：**v0.7.0**。本地小说、Pixiv 只读源/兴趣画像、R18 可选过滤、YouTube 搜索/字幕、Bilibili 搜索/详情/关键帧、多模态视频分析、三款文字游戏已实测；番茄与 YouTube 下载 Cookie 按 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) 继续。
 
 ## 环境要求
 
@@ -116,9 +116,12 @@ Bilibili 使用自研 WBI 签名（无 GPL 依赖）调用 Web API，支持搜�
 
 - `novel_search(query, limit)`：搜索本地书库与已启用的 Pixiv 源
 - `novel_read(novel_id, chapter)`：读取章节节选
-- `video_search(query, limit)`：搜索 YouTube 视频
+- `novel_interests(limit)`：同步 Pixiv 兴趣画像
+- `video_search(query, limit)`：搜索 YouTube / Bilibili 视频
 - `video_watch(video_id, question)`：获取视频信息与字幕节选
-- `game_action(action)`：对当前游戏执行动作
+- `video_frames(video_id, count)`：抽取关键帧并发送图片
+- `video_analyze(video_id, question)`：关键帧 + 字幕多模态分析
+- `game_start(game)` / `game_status()` / `game_action(action)` / `game_quit()`：文字游戏
 
 ## 目录
 

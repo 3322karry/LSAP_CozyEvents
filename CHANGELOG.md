@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0] - 2026-11-29
+
+### Added
+
+- 注册完整的 LLM Tools：`game_start`、`game_status`、`game_quit`、`novel_interests`、
+  `video_frames`、`video_analyze`。
+- 工具描述更新为 YouTube / Bilibili 双源。
+
+### Changed
+
+- 版本从 0.6.0 升至 0.7.0。
+- 插件工具总数 11 个，均已在 AstrBot `/api/v1/tools` 中验证为 active。
+
 ## [0.6.0] - 2026-11-29
 
 ### Added
